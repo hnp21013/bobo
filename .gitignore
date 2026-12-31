@@ -1,0 +1,8 @@
+node_modules/
+.herramientas/
+# Se generan con `npm run build` y `npm run apk`. La web que se publica está en docs/.
+dist/
+.vscode/*.log
+*.log
+# La clave con la que se firma el APK es personal: guárdala, pero no la publiques.
+android/bobo.keystore

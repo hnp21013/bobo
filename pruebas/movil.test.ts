@@ -1,0 +1,171 @@
+// Juega de verdad en un Chrome que se hace pasar por un móvil, a base de toques.
+// Si no hay Chrome ni Edge en el ordenador, estas pruebas se saltan.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Navegador, chrome, pausa, type Aparato, type Pagina } from '../herramientas/navegador.ts';
+import { pagina } from '../herramientas/construir.ts';
+import { NUM_LECCIONES } from '../src/juego/escuela.ts';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+// Con pocos píxeles, para que varios navegadores a la vez no ahoguen el ordenador.
+const MOVIL: Aparato = { w: 412, h: 915, dpr: 1 };
+const TUMBADO: Aparato = { w: 915, h: 412, dpr: 1 };
+
+const saltar = chrome() ? false : 'no hay Chrome ni Edge';
+let servidor: Server;
+let url = '';
+
+before(async () => {
+  const html = await pagina(false);
+  servidor = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html));
+  await new Promise<void>((r) => { servidor.listen(0, '127.0.0.1', r); });
+  url = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}/`;
+});
+after(() => { servidor.close(); });
+
+const HERMANOS = {
+  version: 1, actual: 0, sonido: true, vibra: true, teclas: true, partida: null,
+  jugadores: [
+    { nombre: 'LEO', color: 14, hechos: {}, ultimo: {}, vistas: [0, 1, 2, 3, 4, 5, 6, 7] },
+    { nombre: 'EVA', color: 13, hechos: {}, ultimo: {}, vistas: [] },
+  ],
+};
+
+async function conMovil(aparato: Aparato, juega: (p: Pagina) => Promise<void>, datos: object | null = HERMANOS): Promise<void> {
+  const n = await Navegador.abre();
+  try {
+    const p = await n.pagina(url, aparato);
+    if (datos) {
+      await p.evalua(`localStorage.setItem('bobo-eres-tu', ${JSON.stringify(JSON.stringify(datos))})`);
+      await p.recarga();
+    }
+    await p.toca(aparato.w / 2, aparato.h / 2);
+    await pausa(120);
+    await p.toca(aparato.w / 2, aparato.h / 2); // un segundo toque salta la carga de la cinta
+    await juega(p);
+    assert.deepEqual(p.errores, []);
+  } finally {
+    await n.cierra();
+  }
+}
+
+/** Resuelve el nivel que haya en pantalla deslizando el dedo o pulsando las flechas. */
+async function resuelve(p: Pagina, conTeclas: boolean): Promise<void> {
+  await p.espera('bobo.escena.lista', 40000);
+  const pasos = await p.evalua<number[]>(`bobo.fabrica.pista(bobo.escena.nivel, bobo.escena.partida.estado(), []).then((r) => r.pasos)`);
+  for (const [i, d] of pasos.entries()) {
+    if (conTeclas) await p.pulsa(['derecha', 'abajo', 'izquierda', 'arriba'][d]!, 20);
+    else await p.desliza(d);
+    await p.espera(`bobo.escena.partida.pasos === ${i + 1}`);
+  }
+  await p.espera(`bobo.escena.cuadro === 'ganado'`);
+}
+
+describe('en un móvil', { concurrency: 4, skip: saltar }, () => {
+  test('un jugador nuevo escribe su nombre y termina toda la escuela', () => conMovil(MOVIL, async (p) => {
+    await p.asienta('Editor');
+    for (const c of 'LUCI') await p.pulsa(`k${c}`);
+    await p.pulsa('tilde');
+    for (const c of 'AÑ') await p.pulsa(`k${c}`);
+    await p.pulsa('borrar');
+    await p.pulsa('c11');
+    await p.pulsa('listo');
+    await p.asienta('Menu');
+    await p.pulsa('m-1');
+    for (let n = 1; n <= NUM_LECCIONES; n++) {
+      await p.asienta('Juego');
+      assert.equal(await p.evalua('bobo.escena.numero'), n);
+      await resuelve(p, n % 2 === 0);
+      await p.pulsa('siguiente');
+    }
+    await p.asienta('Menu');
+    const j = await p.evalua<{ nombre: string; color: number; hechos: Record<string, object> }>(`JSON.parse(localStorage.getItem('bobo-eres-tu')).jugadores[0]`);
+    assert.equal(j.nombre, 'LUCÍA');
+    assert.equal(j.color, 11);
+    assert.equal(Object.keys(j.hechos['-1']!).length, NUM_LECCIONES);
+  }, null));
+
+  test('cada hermano lleva su cuenta, y la partida a medias se recuerda', () => conMovil(MOVIL, async (p) => {
+    await p.asienta('Jugadores');
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+    await p.pulsa('m0');
+    await p.asienta('Juego');
+    await resuelve(p, true);
+    await p.pulsa('siguiente');
+    await p.asienta('Juego');
+    await p.espera('bobo.escena.lista');
+    // Da unos pasos y "cierra" el juego a medias.
+    for (const d of [0, 1, 2, 3, 0]) { await p.desliza(d); await pausa(140); }
+    const rastro = await p.evalua<string>('bobo.escena.partida.rastro');
+    assert.ok(rastro.length > 0);
+    await p.recarga();
+    await p.toca(200, 400); await pausa(120); await p.toca(200, 400);
+    await p.asienta('Jugadores');
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+    await p.pulsa('m0');
+    await p.asienta('Juego');
+    await p.espera('bobo.escena.lista');
+    assert.equal(await p.evalua('bobo.escena.numero'), 2);
+    assert.equal(await p.evalua('bobo.escena.partida.rastro'), rastro);
+    // El otro hermano sigue a cero.
+    const j = await p.evalua<{ hechos: Record<string, object> }[]>(`JSON.parse(localStorage.getItem('bobo-eres-tu')).jugadores`);
+    assert.equal(Object.keys(j[0]!.hechos['0']!).length, 1);
+    assert.deepEqual(j[1]!.hechos, {});
+  }));
+
+  test('tumbado: pista, deshacer, repetir, pausa, palabra nueva y atrás', () => conMovil(TUMBADO, async (p) => {
+    await p.asienta('Jugadores');
+    await p.pulsa('j1');
+    await p.asienta('Menu');
+    await p.pulsa('n1');
+    await p.asienta('Niveles');
+    await p.pulsa('v3');
+    await p.asienta('Juego');
+    await p.espera(`bobo.escena.cuadro === 'palabra'`);
+    await p.pulsa('vale');
+    await p.espera('bobo.escena.lista');
+    await p.pulsa('pista');
+    await p.espera('bobo.escena.pista');
+    for (const d of [0, 1, 2, 3]) { await p.desliza(d); await pausa(150); }
+    const pasos = await p.evalua<number>('bobo.escena.partida.pasos');
+    assert.ok(pasos > 0);
+    await p.pulsa('deshacer');
+    assert.equal(await p.evalua('bobo.escena.partida.pasos'), pasos - 1);
+    await p.pulsa('reiniciar');
+    assert.equal(await p.evalua('bobo.escena.partida.pasos'), 0);
+    await p.pulsa('menu');
+    await p.pulsa('seguir');
+    // El botón de atrás de Android: primero pausa, luego sigue.
+    assert.equal(await p.evalua('boboAtras()'), true);
+    assert.equal(await p.evalua('bobo.escena.cuadro'), 'pausa');
+    await p.pulsa('salir');
+    await p.asienta('Menu');
+    assert.equal(await p.evalua('boboAtras()'), true);
+    await p.asienta('Jugadores');
+    assert.equal(await p.evalua('boboAtras()'), false, 'desde el principio ya se puede salir');
+    // Girar el móvil a mitad no rompe nada.
+    await p.gira(MOVIL);
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+  }));
+
+  test('un nivel muy lejano se inventa en segundo plano y se puede ganar', () => conMovil(MOVIL, async (p) => {
+    await p.asienta('Jugadores');
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+    await p.evalua('bobo.escena.app.ve(new bobo.escena.constructor(bobo))');
+    await p.evalua(`(() => { const d = JSON.parse(localStorage.getItem('bobo-eres-tu')); d.jugadores[0].ultimo['2'] = 4321; localStorage.setItem('bobo-eres-tu', JSON.stringify(d)); })()`);
+    await p.recarga();
+    await p.toca(200, 400); await pausa(120); await p.toca(200, 400);
+    await p.asienta('Jugadores');
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+    await p.pulsa('m2');
+    await p.asienta('Juego');
+    assert.equal(await p.evalua('bobo.escena.numero'), 4321);
+    await resuelve(p, false);
+  }));
+});

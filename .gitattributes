@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+# La web construida: no hace falta ver sus diferencias ni cuenta como código.
+docs/** linguist-generated -diff
