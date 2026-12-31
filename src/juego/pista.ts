@@ -1,8 +1,8 @@
 // Pistas: qué empujar ahora, o cuánto hay que deshacer si ya no se puede ganar.
 
-import { S_GANA, type Dir, type Motor } from './motor.ts';
-import { estadoInicial, motorDe, type Nivel } from './nivel.ts';
-import { Resolutor, type Resultado } from './resolutor.ts';
+import { B_TU, MUERTO, S_GANA, type Dir, type Motor } from './motor.ts';
+import { motorDe, type Nivel } from './nivel.ts';
+import { Resolutor } from './resolutor.ts';
 
 export type Pista =
   /** Todos los pasos hasta ganar desde donde se está. */
@@ -12,30 +12,24 @@ export type Pista =
   | { tipo: 'ni idea' };
 
 export interface Consejo {
-  /** Por dónde ir... */
-  camino: Dir[];
-  /** ...y en qué sentido moverse al llegar, que es cuando pasa algo. */
+  /** Todos los pasos que hay que dar para seguirlo. */
+  pasos: Dir[];
+  /** En qué sentido va el último, que es cuando pasa algo. */
   dir: Dir;
   gana: boolean;
+  /** Si se mueven varios a la vez no hay un camino que dibujar: son todo pasos en el mismo sentido. */
+  varios: boolean;
 }
 
-const MAX_PARTE = 2000;
-const MAX_TODO = 4000;
+/** Tableros que se miran como mucho. Los niveles del generador caben de sobra; los de la escuela, casi todos. */
+const MAX = 24000;
+let resolutor: Resolutor | null = null;
 
 /** `atras` son los tableros anteriores, del más reciente al primero. */
 export function buscaPista(nivel: Nivel, estado: Uint8Array, atras: readonly Uint8Array[]): Pista {
-  const resolutor = new Resolutor(motorDe(nivel));
-  const origen = estadoInicial(nivel);
-
-  const resuelve = (e: Uint8Array): Resultado | null => {
-    const plan = resolutor.resuelvePorPartes(e, nivel.partes, nivel.alFinal, MAX_PARTE, origen);
-    const libre = resolutor.resuelve(e, MAX_TODO, plan.estado === 'resuelto' ? plan.coste : Infinity);
-    if (libre.estado === 'resuelto') return libre;
-    return plan.estado === 'resuelto' ? plan : null;
-  };
-
-  const r = resuelve(estado);
-  if (r) return { tipo: 'plan', pasos: r.pasos };
+  resolutor ??= new Resolutor(MAX);
+  const r = resolutor.resuelve(nivel.ancho, nivel.alto, estado);
+  if (r.estado === 'resuelto') return { tipo: 'plan', pasos: r.pasos };
 
   // Si un tablero tiene solución, todos los anteriores también: se busca el último por mitades.
   let malo = 0; // con cuántos pasos deshechos seguro que no
@@ -43,7 +37,7 @@ export function buscaPista(nivel: Nivel, estado: Uint8Array, atras: readonly Uin
   if (!bueno) return { tipo: 'ni idea' };
   while (bueno - malo > 1) {
     const medio = (bueno + malo) >> 1;
-    if (resuelve(atras[medio - 1]!)) bueno = medio;
+    if (resolutor.resuelve(nivel.ancho, nivel.alto, atras[medio - 1]!).estado === 'resuelto') bueno = medio;
     else malo = medio;
   }
   return { tipo: 'atasco', deshacer: bueno };
@@ -77,13 +71,23 @@ export class Consejero {
   consejo(estado: Uint8Array): Consejo | null {
     const i = this.donde.get(estado.join());
     if (i === undefined) return null;
-    this.motor.carga(estado);
-    const camino: Dir[] = [];
+    const { motor } = this;
+    motor.carga(estado);
+    const varios = this.cuantosSon() > 1;
+    const pasos: Dir[] = [];
     for (const p of this.pasos.slice(i)) {
-      this.motor.paso(p);
-      if (this.motor.sucesos !== 0) return { camino, dir: p, gana: (this.motor.sucesos & S_GANA) !== 0 };
-      camino.push(p);
+      if (varios && pasos.length && p !== pasos[0]) break;
+      motor.paso(p);
+      pasos.push(p);
+      if (motor.sucesos !== 0) break;
     }
-    return null;
+    return pasos.length ? { pasos, dir: pasos[pasos.length - 1]!, gana: (motor.sucesos & S_GANA) !== 0, varios } : null;
+  }
+
+  private cuantosSon(): number {
+    const { n, pos, tipo, bits } = this.motor;
+    let cuantos = 0;
+    for (let i = 0; i < n; i++) if (pos[i] !== MUERTO && bits[tipo[i]!]! & B_TU) cuantos++;
+    return cuantos;
   }
 }

@@ -124,10 +124,11 @@ test('las frases concuerdan en castellano', () => {
 
 // ---------------------------------------------------------------- resolutor
 
-function resuelve(dibujo: string, max = 50000) {
+const resolutor = new Resolutor(50000);
+
+function resuelve(dibujo: string) {
   const nivel = nivelDeTexto(dibujo);
-  const m = motorDe(nivel);
-  const r = new Resolutor(m).resuelve(estadoInicial(nivel), max);
+  const r = resolutor.resuelve(nivel.ancho, nivel.alto, estadoInicial(nivel));
   if (r.estado === 'resuelto') {
     // La solución tiene que ganar de verdad cuando se juega.
     const j = motorDe(nivel);
@@ -151,23 +152,28 @@ test('el resolutor encuentra el camino más corto', () => {
 });
 
 test('el resolutor sabe cuándo es imposible', () => {
-  const r = resuelve(`
-    BOBO ES TÚ muro bandera
-    . . . muro muro
-    MURO ES DURO . .
-    BANDERA ES META . .
-    bobo . . . .`);
   // Desde abajo se pueden empujar las palabras hacia arriba y romper la regla del muro.
-  assert.equal(r.estado, 'resuelto');
-  const fijo = nivelDeTexto(`
+  assert.equal(resuelve(`
     BOBO ES TÚ muro bandera
     . . . muro muro
     MURO ES DURO . .
     BANDERA ES META . .
-    bobo . . . .`);
-  const m = motorDe(fijo);
-  // Sin poder mover ninguna palabra no hay salida.
-  assert.equal(new Resolutor(m).resuelvePorPartes(estadoInicial(fijo), [], [], 1000).estado, 'imposible');
+    bobo . . . .`).estado, 'resuelto');
+  // Con las mismas frases arrinconadas no hay nada que hacer.
+  assert.equal(resuelve(`
+    BOBO ES TÚ muro bandera
+    . . . muro muro
+    . bobo . . .
+    BANDERA ES META . .
+    MURO ES DURO . .`).estado, 'imposible');
+});
+
+test('dos conjuntos de reglas distintos no se confunden aunque compartan las palabras', () => {
+  // La firma identifica las reglas activas. Sumando mal, "la roca es META y el muro es TÚ" daba el mismo número
+  // que "la roca es TÚ y el muro es META".
+  const firma = (dibujo: string) => juega(dibujo, '').firma;
+  assert.notEqual(firma('ROCA ES META\nMURO ES TÚ .\nmuro . .'.replace(' .\n', '\n')), firma('ROCA ES TÚ\nMURO ES META\nmuro . .'));
+  assert.equal(firma('ROCA ES META\nMURO ES TÚ\nmuro . .'), firma('MURO ES TÚ\nROCA ES META\nmuro . .'));
 });
 
 test('el resolutor usa agua, llaves, transformaciones y cambios de identidad', () => {

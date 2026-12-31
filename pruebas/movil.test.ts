@@ -22,13 +22,13 @@ before(async () => {
   await new Promise<void>((r) => { servidor.listen(0, '127.0.0.1', r); });
   url = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}/`;
 });
-after(() => { servidor.close(); });
+after(() => { servidor.close(); servidor.closeAllConnections(); });
 
 const HERMANOS = {
-  version: 1, actual: 0, sonido: true, vibra: true, teclas: true, partida: null,
+  version: 2, actual: 0, sonido: true, vibra: true, teclas: true, partida: null,
   jugadores: [
-    { nombre: 'LEO', color: 14, hechos: {}, ultimo: {}, vistas: [0, 1, 2, 3, 4, 5, 6, 7] },
-    { nombre: 'EVA', color: 13, hechos: {}, ultimo: {}, vistas: [] },
+    { nombre: 'LEO', color: 14, hechos: {}, ultimo: {}, vistas: [0, 1, 2, 3, 4, 5, 6, 7, 81], antiguas: 0 },
+    { nombre: 'EVA', color: 13, hechos: {}, ultimo: {}, vistas: [], antiguas: 0 },
   ],
 };
 
@@ -116,19 +116,110 @@ describe('en un móvil', { concurrency: 4, skip: saltar }, () => {
     assert.deepEqual(j[1]!.hechos, {});
   }));
 
+  test('con el dedo: un gesto es un paso, mantenerlo es andar, y dos dedos deshacen', () => conMovil(MOVIL, async (p) => {
+    await p.asienta('Jugadores');
+    await p.pulsa('j0');
+    await p.asienta('Menu');
+    await p.pulsa('m-1');
+    await p.asienta('Juego');
+    await p.espera('bobo.escena.lista');
+    const pasos = () => p.evalua<number>('bobo.escena.partida.pasos');
+    const rastro = () => p.evalua<string>('bobo.escena.partida.rastro');
+    const [x, y] = [90, 320];
+
+    // Por largo que sea el gesto, y se haga deprisa o despacio, es un solo paso.
+    await p.arrastra([[x, y + 60], [x + 9, y - 170]], 90);
+    await pausa(500);
+    assert.equal(await rastro(), '3');
+    await p.arrastra([[x, y], [x + 230, y - 15]], 900);
+    await pausa(500);
+    assert.equal(await rastro(), '30');
+    // Tampoco cuenta el quiebro que hace el dedo al final.
+    await p.arrastra([[x + 200, y], [x + 60, y], [x + 60, y + 45]], 200);
+    await pausa(500);
+    assert.equal(await rastro(), '302');
+
+    // Dos dedos: se deshace un paso, y solo uno. No se toma por un toque ni por un gesto.
+    await p.dosDedos();
+    await pausa(400);
+    assert.equal(await rastro(), '30');
+    assert.equal(await p.evalua('bobo.escena.mensaje'), null);
+
+    // Si al final del gesto el dedo se queda, se sigue andando hasta soltarlo.
+    await p.arrastra([[x, y], [x + 60, y]], 80, 900);
+    await pausa(300);
+    const andado = await pasos();
+    assert.ok(andado >= 5, `solo ha dado ${andado - 2} pasos`);
+    assert.match(await rastro(), /^30+$/);
+    await pausa(500);
+    assert.equal(await pasos(), andado, 'al soltar se para');
+
+    // Un dedo puesto sin moverlo deshace un paso, y solo uno aunque se quede ahí.
+    await p.toca(x + 60, y, 1400);
+    await pausa(300);
+    const quedan = andado - 1;
+    assert.equal(await pasos(), quedan);
+    // Junto al borde, donde se sujeta el móvil, no hace nada.
+    await p.toca(8, y, 900);
+    await pausa(300);
+    assert.equal(await pasos(), quedan);
+    // Y con un pulgar apoyado se puede seguir jugando con la otra mano.
+    const apoyado = { x: 10, y: y + 80, id: 5 };
+    const manda = (type: string, touchPoints: object[]) => p.manda('Input.dispatchTouchEvent', { type, touchPoints });
+    await manda('touchStart', [apoyado]);
+    await pausa(700);
+    for (const [k, tipo] of ['touchStart', 'touchMove', 'touchMove'].entries()) await manda(tipo, [apoyado, { x: x + 100, y: y - 40 * k, id: 6 }]);
+    await manda('touchEnd', [apoyado]);
+    await pausa(300);
+    assert.equal(await pasos(), quedan + 1);
+    assert.equal((await rastro()).at(-1), '3');
+    await manda('touchEnd', []);
+    await pausa(300);
+    assert.equal(await pasos(), quedan + 1);
+
+    // Y un toque normal sigue explicando lo que hay.
+    const [bx, by] = await p.evalua<[number, number]>('(() => { const z = bobo.escena.zonaTablero, k = bobo.pantalla.zoom / devicePixelRatio; return [(z.x + z.celda / 2) * k, (z.y + z.celda / 2) * k]; })()');
+    await p.toca(bx, by);
+    await p.espera(`bobo.escena.mensaje?.texto.includes('BOBO')`);
+    assert.equal(await pasos(), quedan + 1);
+  }));
+
+  test('quien viene de la primera versión se entera del cambio y conserva sus estrellas', () => conMovil(MOVIL, async (p) => {
+    await p.asienta('Menu'); // con un solo jugador no hay que elegir
+    await p.pulsa('vamos');
+    await pausa(150);
+    assert.equal(await p.evalua(`!!bobo.ui.boton('vamos')`), false);
+    const { jugadores: [j] } = await p.evalua<{ jugadores: { antiguas: number; novedad?: boolean; hechos: object }[] }>(`JSON.parse(localStorage.getItem('bobo-eres-tu'))`);
+    assert.deepEqual([j!.antiguas, j!.novedad, j!.hechos], [3, undefined, {}]);
+    await p.pulsa('m0');
+    await p.asienta('Juego');
+    assert.equal(await p.evalua('bobo.escena.numero'), 1);
+  }, { ...HERMANOS, version: 1, jugadores: [{ nombre: 'LEO', color: 14, hechos: { 1: { 1: 2, 2: 1 }, 4: { 1: 2 } }, ultimo: { 1: 3 }, vistas: [] }] }));
+
   test('tumbado: pista, deshacer, repetir, pausa, palabra nueva y atrás', () => conMovil(TUMBADO, async (p) => {
     await p.asienta('Jugadores');
     await p.pulsa('j1');
     await p.asienta('Menu');
+    // Un nivel que tenga alguna palabra de las que hay que explicar.
+    const numero = await p.evalua<number>(`(async () => { for (let n = 1; ; n++) if ((await bobo.fabrica.nivel(1, n)).tipo.some((t) => t >= 67 && t <= 70)) return n; })()`);
     await p.pulsa('n1');
     await p.asienta('Niveles');
-    await p.pulsa('v3');
+    await p.pulsa(`v${numero}`);
     await p.asienta('Juego');
     await p.espera(`bobo.escena.cuadro === 'palabra'`);
     await p.pulsa('vale');
     await p.espera('bobo.escena.lista');
+    // Las primeras pistas dan que pensar y son gratis; después ya se dice qué empujar.
+    const ideas = await p.evalua<string[]>('bobo.escena.nivel.consejos');
+    assert.ok(ideas.length > 0);
+    for (const idea of ideas) {
+      await p.pulsa('pista');
+      await p.espera(`bobo.escena.mensaje?.texto.endsWith(${JSON.stringify(idea)})`);
+    }
+    assert.equal(await p.evalua('bobo.escena.partida.pistas'), 0);
     await p.pulsa('pista');
     await p.espera('bobo.escena.pista');
+    assert.equal(await p.evalua('bobo.escena.partida.pistas'), 1);
     for (const d of [0, 1, 2, 3]) { await p.desliza(d); await pausa(150); }
     const pasos = await p.evalua<number>('bobo.escena.partida.pasos');
     assert.ok(pasos > 0);

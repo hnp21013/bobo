@@ -1,6 +1,6 @@
 // El diccionario: qué hace cada palabra, con una demostración que se juega sola.
 
-import { PROP, PROPIEDADES, palabraProp } from '../../juego/palabras.ts';
+import { PROP, PROPIEDADES, TXT_Y, palabraProp } from '../../juego/palabras.ts';
 import { AMARILLO, BLANCO, BRILLO, CIAN, NEGRO, VERDE } from '../../pantalla/colores.ts';
 import { colorDe, ficha } from '../../pantalla/fichas.ts';
 import { renglones, type Lienzo } from '../../pantalla/lienzo.ts';
@@ -13,11 +13,15 @@ interface Pagina {
   titulo: string;
   texto: string;
   /** Propiedad que se explica, si es una. */
-  prop?: number;
+  prop?: number | undefined;
   demo: number | string;
 }
 
+const PAGINA_Y: Pagina = { titulo: 'Y', texto: 'SIRVE PARA DECIR DOS COSAS A LA VEZ: EL PATO Y LA ROCA SON TÚ.', demo: TXT_Y };
+
+/** La explicación de una propiedad, o la de la Y. */
 export const paginaDe = (p: number): Pagina => {
+  if (p === TXT_Y) return PAGINA_Y;
   const { nombre, femenino, explica } = PROPIEDADES[p]!;
   return { titulo: femenino ? `${nombre} / ${femenino}` : nombre, texto: explica, prop: p, demo: p };
 };
@@ -25,6 +29,8 @@ export const paginaDe = (p: number): Pagina => {
 const PAGINAS: readonly Pagina[] = [
   { titulo: 'LAS REGLAS', texto: 'TRES PALABRAS EN FILA FORMAN UNA REGLA. SI EMPUJAS UNA, LA REGLA SE ROMPE.', demo: 'romper' },
   ...[PROP.TU, PROP.META, PROP.DURO, PROP.EMPUJA, PROP.HUNDE, PROP.MALO, PROP.ABRE, PROP.CIERRA].map(paginaDe),
+  PAGINA_Y,
+  { titulo: 'LAS PALABRAS PESAN', texto: 'LAS PALABRAS TAMBIÉN SON COSAS: TAPAN EL PASO, SE EMPUJAN UNAS A OTRAS... Y SE HUNDEN.', demo: 'hundir' },
   { titulo: '¡MAGIA!', texto: 'SI UNA COSA ES OTRA COSA, SE TRANSFORMA: LA ROCA ES BANDERA.', demo: 'magia' },
 ];
 

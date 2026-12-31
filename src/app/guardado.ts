@@ -6,16 +6,20 @@ export interface Jugador {
   nombre: string;
   /** Color de su Bobo (9..15). */
   color: number;
-  /** Por modo: niveles superados. 2 si fue sin pistas, 1 si hubo ayuda. */
+  /** Por modo: niveles superados. 2 si fue sin ayuda, 1 si hubo que decirle qué empujar. */
   hechos: Record<string, Record<number, 1 | 2>>;
   /** Por modo: el último nivel que se abrió. */
   ultimo: Record<string, number>;
   /** Propiedades cuya explicación ya se ha visto. */
   vistas: number[];
+  /** Estrellas ganadas en los niveles de la primera versión, que ya no existen. Siguen contando. */
+  antiguas: number;
+  /** Si aún hay que contarle qué ha cambiado desde la primera versión. */
+  novedad?: boolean;
 }
 
 export interface Datos {
-  version: 1;
+  version: 2;
   jugadores: Jugador[];
   actual: number;
   sonido: boolean;
@@ -30,19 +34,46 @@ export const COLORES_BOBO = [14, 13, 11, 12, 15, 10] as const;
 export const MAX_JUGADORES = 4;
 export const MAX_NOMBRE = 10;
 
-export const jugadorNuevo = (nombre: string, color: number): Jugador => ({ nombre, color, hechos: {}, ultimo: {}, vistas: [] });
+export const jugadorNuevo = (nombre: string, color: number): Jugador => ({ nombre, color, hechos: {}, ultimo: {}, vistas: [], antiguas: 0 });
+
+/** La escuela es el único modo que no cambió de la primera versión a la segunda. */
+const ESCUELA = '-1';
+
+/**
+ * En la versión 2 todos los niveles son otros. Las estrellas de los antiguos se quedan como recuerdo, y
+ * cada dificultad empieza otra vez desde el primero.
+ */
+function actualiza(j: Jugador): Jugador {
+  const { [ESCUELA]: escuela, ...viejos } = j.hechos;
+  const antiguas = Object.values(viejos).reduce((n, h) => n + Object.keys(h).length, 0);
+  return {
+    ...j, antiguas, novedad: Object.keys(j.hechos).length > 0,
+    hechos: escuela ? { [ESCUELA]: escuela } : {},
+    ultimo: j.ultimo[ESCUELA] ? { [ESCUELA]: j.ultimo[ESCUELA] } : {},
+  };
+}
+
+/** Entiende lo que haya guardado, sea de la versión que sea. */
+export function lee(texto: string | null): Datos {
+  const vacio: Datos = { version: 2, jugadores: [], actual: 0, sonido: true, vibra: true, teclas: true, partida: null };
+  const crudo = JSON.parse(texto ?? 'null') as (Partial<Omit<Datos, 'version'>> & { version?: number }) | null;
+  if (!crudo || (crudo.version !== 1 && crudo.version !== 2) || !Array.isArray(crudo.jugadores)) return vacio;
+  let jugadores = crudo.jugadores
+    .filter((j) => typeof j?.nombre === 'string')
+    .map((j) => ({ ...jugadorNuevo(j.nombre, 14), ...j }));
+  let partida = crudo.partida ?? null;
+  if (crudo.version === 1) {
+    jugadores = jugadores.map(actualiza);
+    if (partida && String(partida.modo) !== ESCUELA) partida = null;
+  }
+  return { ...vacio, ...crudo, version: 2, jugadores, partida, actual: Math.min(crudo.actual ?? 0, Math.max(0, jugadores.length - 1)) };
+}
 
 function carga(): Datos {
-  const vacio: Datos = { version: 1, jugadores: [], actual: 0, sonido: true, vibra: true, teclas: true, partida: null };
   try {
-    const crudo = JSON.parse(localStorage.getItem(CLAVE) ?? 'null') as Partial<Datos> | null;
-    if (!crudo || crudo.version !== 1 || !Array.isArray(crudo.jugadores)) return vacio;
-    const jugadores = crudo.jugadores
-      .filter((j) => typeof j?.nombre === 'string')
-      .map((j) => ({ ...jugadorNuevo(j.nombre, 14), ...j }));
-    return { ...vacio, ...crudo, jugadores, actual: Math.min(crudo.actual ?? 0, Math.max(0, jugadores.length - 1)) };
+    return lee(localStorage.getItem(CLAVE));
   } catch {
-    return vacio; // sin permiso para guardar, o datos estropeados: se empieza de cero
+    return lee(null); // sin permiso para guardar, o datos estropeados: se empieza de cero
   }
 }
 
@@ -58,8 +89,10 @@ export const jugador = (): Jugador => datos.jugadores[datos.actual]!;
 
 export const estrella = (j: Jugador, modo: number, numero: number): 0 | 1 | 2 => j.hechos[modo]?.[numero] ?? 0;
 
-export const cuantas = (j: Jugador, modo?: number): number =>
-  (modo === undefined ? Object.values(j.hechos) : [j.hechos[modo] ?? {}]).reduce((n, h) => n + Object.keys(h).length, 0);
+/** Estrellas de un modo, o todas las que tiene. */
+export const cuantas = (j: Jugador, modo?: number): number => (modo === undefined
+  ? Object.values(j.hechos).reduce((n, h) => n + Object.keys(h).length, j.antiguas)
+  : Object.keys(j.hechos[modo] ?? {}).length);
 
 export function apuntaVictoria(j: Jugador, modo: number, numero: number, conPistas: boolean): void {
   const h = (j.hechos[modo] ??= {});

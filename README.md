@@ -8,16 +8,21 @@ Las reglas del juego están escritas en el tablero con fichas que se empujan. `M
 
 Para **instalarlo en un Android**, abre ese enlace con Chrome y elige *Instalar aplicación* (o *Añadir a pantalla de inicio*) en el menú ⋮. Queda como una aplicación más: a pantalla completa, funciona sin conexión y se actualiza sola. Las estrellas se guardan en el propio móvil.
 
+En el móvil, además de las teclas de la pantalla:
+
+- **deslizar el dedo** da un solo paso; si al final no se levanta, se sigue andando;
+- **tocar con dos dedos**, o **dejar uno puesto** un momento, deshace un paso;
+- **tocar una casilla** explica lo que hay en ella.
+
 En el ordenador: flechas para moverse, `Z` deshacer, `R` repetir, `P` pista, `Esc` pausa.
 
 ## Qué trae
 
 - **Escuela**: doce niveles hechos a mano, cada uno enseña una sola cosa.
-- **Cinco dificultades sin final**: FACILÍSIMO, FÁCIL, NORMAL, DIFÍCIL y GENIO. Dentro de cada una la dificultad sube despacio, y uno de cada cinco niveles es un respiro. Se puede saltar a cualquier nivel.
+- **Cinco dificultades sin final**: FÁCIL, NORMAL, DIFÍCIL, GENIO y DIABÓLICO. Cada nivel obliga a descubrir al menos una idea poco evidente: ser el muro, tirar una palabra al agua para hacer un puente, convertir a Bobo en lo que haga falta... Lo difícil es que se te ocurra, no empujar mucho. Se puede saltar a cualquier nivel.
 - El **mismo número es el mismo nivel en todos los móviles**, así que los hermanos pueden comparar «el 12 de FÁCIL».
-- **Pistas**: señalan qué empujar ahora. Si ya no se puede ganar, dicen cuántos pasos deshacer.
-- **Hasta cuatro jugadores**, cada uno con su nombre, su color y sus estrellas (de oro si fue sin pistas).
-- Tocar una casilla explica lo que hay en ella.
+- **Pistas** en dos tiempos: las primeras dan que pensar («¿y si tú fueras el muro?») y no quitan la estrella de oro; las siguientes señalan qué empujar. Si ya no se puede ganar, dicen cuántos pasos deshacer.
+- **Hasta cuatro jugadores**, cada uno con su nombre, su color y sus estrellas (de oro si nadie le dijo qué empujar).
 
 ## Trabajar en el código
 
@@ -29,7 +34,8 @@ Hace falta [Node](https://nodejs.org) 24 o posterior (`winget install OpenJS.Nod
 | `npm run build` | Genera `docs/`, que es la web que publica GitHub Pages, y `dist/bobo.html`, el juego en un solo archivo |
 | `npm run apk` | Genera `dist/bobo.apk`, sin Android Studio. La primera vez descarga unos 260 MB en `.herramientas/` |
 | `npm test` | Todas las pruebas, incluidas unas que juegan de verdad en un Chrome que imita un móvil |
-| `npm run semillas` | Vuelve a elegir los primeros 150 niveles de cada dificultad. **Hay que hacerlo si se toca el generador** |
+| `npm run cosecha` | Pone a los talleres a inventar niveles. Tarda un par de horas y se puede parar y seguir. Ver más abajo |
+| `npm run reparto` | Escoge de la cosecha los niveles de cada dificultad y los escribe en `banco.ts` |
 
 Para publicar un cambio: `npm run build`, `npm test`, y subirlo a la rama `main`.
 
@@ -38,15 +44,29 @@ Quien prefiera un APK a instalar la web, que tenga en cuenta que `npm run apk` c
 ### Cómo está organizado
 
 - `src/juego/` — las reglas, sin nada de dibujos.
-  - `motor.ts` calcula qué pasa en cada paso. `resolutor.ts` encuentra soluciones.
-  - `generador/recetas.ts` tiene las ideas de los puzles: una *meta* (cómo se gana) y cero o más *candados* (lo que hay que resolver para llegar). `generador.ts` dice qué recetas salen en cada dificultad, de qué tamaño y cómo de duras.
-  - `escuela.ts` son los niveles a mano, dibujados con palabras. `palabras.ts` es el vocabulario.
+  - `motor.ts` calcula qué pasa en cada paso. `palabras.ts` es el vocabulario. `escuela.ts`, los niveles a mano.
+  - `explorador.ts` recorre *todos* los tableros a los que se puede llegar en un nivel. Con ese mapa, `resolutor.ts` encuentra la solución más sencilla y `pista.ts` da los consejos. `esencia.ts` aparta antes lo que nunca se podrá mover, para que sea rápido.
+  - `generador/` inventa los niveles: `talleres.ts` y `trucos.ts` ponen la materia prima, `forja.ts` la hace evolucionar, `ideas.ts` decide si un nivel vale la pena, `banco.ts` guarda los escogidos y `generador.ts` los sirve. Los títulos y las pistas de pensar están en `titulos.ts`.
 - `src/pantalla/` — los dibujos (`dibujos.ts`, letra a letra), las tipografías y el lienzo de pocos píxeles.
 - `src/app/` — pantallas, mandos, sonido y guardado.
 - `android/` — la ventana nativa que envuelve el juego.
 
 ### Cómo se inventa un nivel
 
-Se elige una receta, se reparten las piezas al azar y el resolutor intenta ganar *como estaba previsto*. Si puede, busca además si hay algún atajo. Con eso se mide la dificultad: tandas de empujones, reglas que cambian, tableros explorados. De varios candidatos se queda con el que toca según el número de nivel. Un nivel sin solución nunca llega a la pantalla.
+No hay plantillas: los niveles **evolucionan**. Un *taller* toma un tablero, lo retoca (mueve una palabra, pone un estorbo en mitad del camino, injerta un trozo de otro nivel) y, si lo que sale es nuevo o más limpio, se lo queda y sigue a partir de ahí. Hay diecinueve talleres, cada uno con su vocabulario y sus manías.
 
-Para ver muchos niveles de golpe: `node herramientas/galeria.ts niveles.png 1 1 20 5` dibuja los veinte primeros de FÁCIL (0 es FACILÍSIMO y 4, GENIO). Las estadísticas de cada receta salen con `node herramientas/muestra.ts recetas`.
+Lo que decide si un nivel vale es la idea que obliga a tener. Con el mapa completo del nivel se puede **demostrar que una idea es imprescindible**: se le quita el efecto a una regla (por ejemplo, «el muro eres tú») y, si entonces ya no hay manera de ganar, es que hacía falta descubrirla. Cada idea puntúa según lo rara que es, y la dificultad de un nivel sale de lo raras que son sus ideas y de lo enredado que es llevarlas a cabo. Empujar mucho sin tener que pensar no puntúa.
+
+Para renovar todos los niveles, por ejemplo después de cambiar algo en `src/juego/generador/`:
+
+```
+npm run cosecha -- nueva 2     # cada taller parte de cero, dos veces
+npm run cosecha -- cruce 1     # y luego, de lo mejor de todos los demás
+npm run reparto                # escoge y ordena
+```
+
+Lo cosechado se queda en `.cosecha/`. Si solo se cambia la forma de puntuar o las cuestas de dificultad (en `DIFICULTADES`), basta con el último paso.
+
+Cuando en una dificultad se acaban los niveles escogidos, el juego inventa más en el propio móvil: toma uno de los buenos y lo hace evolucionar hasta que es otro, igual de retorcido.
+
+Para verlos sin jugarlos: `node herramientas/muestra.ts 3 1 10` escribe los diez primeros de GENIO con el cuento de su solución (0 es FÁCIL y 4, DIABÓLICO), y `node herramientas/galeria.ts niveles.png 3 1 24 6` los dibuja.

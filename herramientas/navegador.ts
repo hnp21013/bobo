@@ -144,6 +144,40 @@ export class Pagina {
     ]);
   }
 
+  /**
+   * Arrastra el dedo por esos puntos tardando ese rato, lo deja quieto otro rato y lo levanta.
+   * Es como se mueve un dedo de verdad: a trompicones y sin soltarse justo al llegar.
+   */
+  async arrastra(puntos: readonly (readonly [number, number])[], ms: number, quieto = 0): Promise<void> {
+    const mueve = (type: string, touchPoints: object[]) => this.manda('Input.dispatchTouchEvent', { type, touchPoints });
+    const punto = ([x, y]: readonly [number, number]) => [{ x, y }];
+    const envios = [mueve('touchStart', punto(puntos[0]!))];
+    const trozos = 12;
+    for (let i = 1; i < puntos.length; i++) {
+      const [a, b] = [puntos[i - 1]!, puntos[i]!];
+      for (let k = 1; k <= trozos; k++) {
+        await pausa(ms / trozos / (puntos.length - 1));
+        envios.push(mueve('touchMove', punto([a[0] + ((b[0] - a[0]) * k) / trozos, a[1] + ((b[1] - a[1]) * k) / trozos])));
+      }
+    }
+    await pausa(quieto);
+    await Promise.all([...envios, mueve('touchEnd', [])]);
+  }
+
+  /** Un toque con dos dedos a la vez. */
+  async dosDedos(dura = 70): Promise<void> {
+    const [x, y] = [this.aparato.w / 2, this.aparato.h * 0.3];
+    const uno = { x: x - 40, y, id: 0 };
+    const dos = { x: x + 40, y: y + 15, id: 1 };
+    const envios = [
+      this.manda('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [uno] }),
+      this.manda('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [uno, dos] }),
+    ];
+    await pausa(dura);
+    envios.push(this.manda('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [uno] }), this.manda('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }));
+    await Promise.all(envios);
+  }
+
   /** Toca el centro de un botón por su nombre. */
   async pulsa(id: string, dura = 40): Promise<void> {
     await this.espera(`bobo.ui.boton(${JSON.stringify(id)}) && !bobo.proxima`);

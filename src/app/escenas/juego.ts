@@ -7,9 +7,9 @@ import {
   MUERTO, S_ABIERTO, S_EMPUJON, S_HUNDIDO, S_MUERTE, S_TRANSFORMA, type Dir, type Regla,
 } from '../../juego/motor.ts';
 import type { Nivel } from '../../juego/nivel.ts';
-import { PROP, TXT_PROP, esPalabra, palabraProp } from '../../juego/palabras.ts';
+import { PROP, TXT_PROP, TXT_Y, esPalabra, palabraProp } from '../../juego/palabras.ts';
 import { Partida, type Cambio } from '../../juego/partida.ts';
-import { Consejero, type Pista } from '../../juego/pista.ts';
+import { Consejero, type Consejo, type Pista } from '../../juego/pista.ts';
 import { temaDe, type Tema } from '../../juego/temas.ts';
 import {
   AMARILLO, BLANCO, BRILLO, CIAN, MAGENTA, NEGRO, ROJO, VERDE,
@@ -31,6 +31,8 @@ const DURA_PASO = 105;
 const DURA_PRISA = 60;
 const DURA_CARGA = 420;
 const TARDA_CARTEL = 1150;
+/** Pensar lleva su rato: hasta pasado este tiempo sin tocar nada no se ofrece ayuda. */
+const PENSANDO_MUCHO = 180000;
 
 const ANIMOS = ['¡MUY BIEN!', '¡GENIAL!', '¡BRAVO!', '¡OLÉ!', '¡QUÉ CRACK!', '¡TOMA YA!', '¡FENOMENAL!', '¡ASÍ SE HACE!', '¡VAYA COCO!'];
 const HACIA = ['LA DERECHA', 'ABAJO', 'LA IZQUIERDA', 'ARRIBA'] as const;
@@ -48,7 +50,7 @@ interface Mota { x: number; y: number; vx: number; vy: number; color: number; ha
 
 type Cuadro = 'nada' | 'pausa' | 'palabra' | 'ganado';
 
-/** Victorias seguidas sin ayuda en cada modo, para proponer algo más difícil. Solo dura lo que la sesión. */
+/** Victorias seguidas casi sin ayuda en cada modo, para proponer algo más difícil. Solo dura lo que la sesión. */
 const rachas = new Map<string, number>();
 
 export class Juego implements Escena {
@@ -73,6 +75,8 @@ export class Juego implements Escena {
   private mensaje: { texto: string; hasta: number } | null = null;
   private pista: { celdas: number[]; objeto: number; dir: Dir } | null = null;
   private pensando = false;
+  /** Cuántas pistas de las de pensar se han dado ya. */
+  private ideasDichas = 0;
   private consejero!: Consejero;
   /** Hasta cuántos pasos hay que deshacer para que se pueda volver a ganar. */
   private deshacerHasta = -1;
@@ -119,8 +123,8 @@ export class Juego implements Escena {
   private buscaPalabraNueva(): void {
     if (this.modo === ESCUELA) return;
     const { vistas } = jugador();
-    const orden = [PROP.EMPUJA, PROP.HUNDE, PROP.MALO, PROP.ABRE, PROP.DURO];
-    const p = orden.find((q) => !vistas.includes(q) && this.nivel!.tipo.includes(palabraProp(q)));
+    const orden = [PROP.EMPUJA, PROP.HUNDE, PROP.MALO, PROP.ABRE, PROP.CIERRA, PROP.DURO, TXT_Y];
+    const p = orden.find((q) => !vistas.includes(q) && this.nivel!.tipo.includes(q === TXT_Y ? TXT_Y : palabraProp(q)));
     if (p === undefined) return;
     vistas.push(p);
     guarda();
@@ -241,8 +245,8 @@ export class Juego implements Escena {
     }
   }
 
-  private deshaz(): void {
-    if (!this.nivel || this.cuadro !== 'nada') return;
+  deshaz(): void {
+    if (!this.nivel || this.cuadro !== 'nada' || this.partida.ganada) return;
     this.ultimoToque = performance.now();
     this.cola = [];
     const antes = this.partida.deshace();
@@ -304,24 +308,16 @@ export class Juego implements Escena {
     }
     this.app.sonido.pista();
     const consejo = this.consejero.consejo(estado);
-    if (consejo) {
+    // Primero, algo en lo que pensar. No dice qué empujar, y por eso no quita la estrella de oro. Van numeradas
+    // para que se sepa cuándo se acaban las que son gratis.
+    const { consejos } = this.nivel!;
+    const idea = consejo && !this.partida.pistas ? consejos[this.ideasDichas] : undefined;
+    if (idea) {
+      this.ideasDichas++;
+      this.mensaje = { texto: consejos.length > 1 ? `IDEA ${this.ideasDichas} DE ${consejos.length}: ${idea}` : idea, hasta: Infinity };
+    } else if (consejo) {
       this.partida.pistas++;
-      const { motor } = this.partida;
-      const { ancho, celdas } = motor;
-      let c = -1;
-      for (let i = 0; i < motor.n; i++) if (motor.pos[i] !== MUERTO && motor.props[motor.tipo[i]!]! & 1) { c = motor.pos[i]!; break; }
-      const paso = [1, ancho, -1, -ancho] as const;
-      const camino = [c];
-      for (const d of consejo.camino) camino.push((c += paso[d]));
-      const objeto = c + paso[consejo.dir];
-      this.pista = { celdas: camino.slice(1), objeto: objeto >= 0 && objeto < celdas ? objeto : c, dir: consejo.dir };
-      const empuja = this.partida.en(objeto).length > 0;
-      this.mensaje = {
-        texto: consejo.gana && !empuja ? '¡YA CASI ESTÁ!'
-          : consejo.gana && !this.partida.en(objeto).some(esPalabra) ? '¡YA CASI ESTÁ! VE HACIA DONDE PARPADEA.'
-            : empuja ? `EMPUJA HACIA ${HACIA[consejo.dir]} LO QUE PARPADEA.` : `VE HACIA ${HACIA[consejo.dir]}.`,
-        hasta: Infinity,
-      };
+      this.explica(consejo);
     } else if (r?.tipo === 'atasco') {
       this.deshacerHasta = this.partida.pasos - r.deshacer;
       this.mensaje = {
@@ -332,6 +328,35 @@ export class Juego implements Escena {
     } else {
       this.mensaje = { texto: '¡UF! ESTE ES DIFÍCIL HASTA PARA MÍ. PRUEBA A EMPEZAR DE NUEVO.', hasta: performance.now() + 6000 };
     }
+  }
+
+  /** Dibuja y cuenta lo siguiente que hay que hacer. */
+  private explica({ pasos, dir, gana, varios }: Consejo): void {
+    const { motor } = this.partida;
+    const { ancho, celdas } = motor;
+    const tus: number[] = [];
+    for (let i = 0; i < motor.n; i++) if (motor.pos[i] !== MUERTO && motor.props[motor.tipo[i]!]! & 1) tus.push(motor.pos[i]!);
+    const hacia = HACIA[dir];
+    if (varios) {
+      // Se señala a uno que tenga sitio para moverse; los demás van detrás.
+      const quien = tus.find((c) => motor.vecino[dir * celdas + c] !== MUERTO) ?? tus[0]!;
+      this.pista = { celdas: [], objeto: quien, dir };
+      this.mensaje = { texto: `${gana ? '¡YA CASI ESTÁ! ' : ''}${pasos.length === 1 ? 'UN PASO' : `${pasos.length} PASOS`} HACIA ${hacia}.`, hasta: Infinity };
+      return;
+    }
+    let c = tus[0]!;
+    const paso = [1, ancho, -1, -ancho] as const;
+    const camino: number[] = [];
+    for (const d of pasos.slice(0, -1)) camino.push((c += paso[d]));
+    const objeto = c + paso[dir];
+    this.pista = { celdas: camino, objeto: objeto >= 0 && objeto < celdas ? objeto : c, dir };
+    const hay = this.partida.en(objeto);
+    this.mensaje = {
+      texto: gana && !hay.length ? '¡YA CASI ESTÁ!'
+        : gana && !hay.some(esPalabra) ? '¡YA CASI ESTÁ! VE HACIA DONDE PARPADEA.'
+          : hay.length ? `EMPUJA HACIA ${hacia} LO QUE PARPADEA.` : `VE HACIA ${hacia}.`,
+      hasta: Infinity,
+    };
   }
 
   /** Tocar una casilla explica lo que hay en ella. */
@@ -367,7 +392,7 @@ export class Juego implements Escena {
       for (const t of this.nivel!.tipo) if (t >= TXT_PROP && t < TXT_PROP + 8 && !j.vistas.includes(t - TXT_PROP)) j.vistas.push(t - TXT_PROP);
     }
     const clave = `${datos.actual}/${this.modo}`;
-    const limpia = !this.partida.pistas && !this.partida.reinicios && this.partida.pasos <= Math.max(12, this.nivel!.pasos * 2);
+    const limpia = !this.partida.pistas && this.ideasDichas < 2;
     rachas.set(clave, limpia ? (rachas.get(clave) ?? 0) + 1 : 0);
     this.propone = this.modo !== ESCUELA && this.modo < DIFICULTADES.length - 1 && rachas.get(clave)! >= 5;
     datos.partida = null;
@@ -643,10 +668,10 @@ export class Juego implements Escena {
       flecha('derecha', 0, 2, 1, '8');
     }
 
-    const parado = t - this.ultimoToque > 45000;
+    const parado = t - this.ultimoToque > PENSANDO_MUCHO;
     const avisaDeshacer = (this.partida?.perdida || this.deshacerHasta >= 0) && flash(t);
     const avisaPista = !avisaDeshacer && this.lista && !this.pista && !this.partida.perdida && !this.partida.ganada
-      && (parado || this.partida.reinicios >= 2 || this.partida.deshechos >= 25) && !this.partida.pistas && flash(t);
+      && (parado || this.partida.reinicios >= 5 || this.partida.deshechos >= 120) && !this.partida.pistas && !this.ideasDichas && flash(t);
     const deshacer = { id: 'deshacer', icono: 'deshacer' as const, rotulo: 'DESHACER', repite: true, aviso: avisaDeshacer, al: () => this.deshaz() };
     const pista = { id: 'pista', icono: 'pista' as const, rotulo: 'PISTA', aviso: avisaPista, al: () => void this.pidePista() };
     const otra = { id: 'reiniciar', icono: 'reiniciar' as const, rotulo: 'REPETIR', al: () => this.reinicia() };
@@ -785,8 +810,11 @@ export class Juego implements Escena {
       { id: 'salir', texto: 'IR AL MENÚ', color: ROJO + BRILLO, al: () => { sonido.boton(); this.app.ve(new Menu(this.app)); } },
     ];
     const alto = Math.min(30, Math.floor((this.app.pantalla.alto - 34) / filas.length) - 5);
-    const c = this.caja(o, tele, 168, 24 + filas.length * (alto + 5) + 3, BLANCO + BRILLO);
+    const gestos = ['DESLIZA Y NO SUELTES: ANDAR', 'TOCA CON DOS DEDOS: DESHACER'];
+    const conGestos = this.app.pantalla.alto > 24 + filas.length * (alto + 5) + 40;
+    const c = this.caja(o, tele, 168, 24 + filas.length * (alto + 5) + 3 + (conGestos ? 24 : 0), BLANCO + BRILLO);
     o.centrado('PAUSA', c.x + c.w / 2, c.y + 9, BLANCO + BRILLO);
+    if (conGestos) gestos.forEach((g, i) => o.fina(g, Math.round(c.x + (c.w - anchoFina(g)) / 2), c.y + c.h - 23 + i * 9, BLANCO));
     filas.forEach((f, i) => ui.cartel(o, { id: f.id, texto: f.texto, color: f.color, al: f.al, x: c.x + 8, y: c.y + 23 + i * (alto + 5), w: c.w - 16, h: alto }));
     // Tocar fuera también cierra.
     const m = this.reparto().cabecera;

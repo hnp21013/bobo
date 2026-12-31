@@ -14,10 +14,10 @@ type SinId<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 /** Modo de juego: la escuela o una de las dificultades. */
 export const ESCUELA = -1;
 
-export class Fabrica {
+/** Un trabajador en segundo plano que va haciendo encargos, de uno en uno. */
+class Obrero {
   private obrero: Worker | null = null;
   private readonly espera = new Map<number, { bien: (v: never) => void; mal: (e: Error) => void }>();
-  private readonly hechos = new Map<string, Promise<Nivel>>();
   private siguienteId = 1;
 
   constructor() {
@@ -30,21 +30,21 @@ export class Fabrica {
         if (e.data.error !== undefined) p?.mal(new Error(e.data.error));
         else p?.bien(e.data.valor as never);
       };
-      this.obrero.onerror = () => this.sinObrero();
+      this.obrero.onerror = () => this.falla();
     } catch {
       this.obrero = null;
     }
   }
 
   /** Si el trabajador falla, se hace todo aquí mismo: algún tirón, pero se puede jugar. */
-  private sinObrero(): void {
+  private falla(): void {
     this.obrero?.terminate();
     this.obrero = null;
     for (const p of this.espera.values()) p.mal(new Error('El trabajador ha fallado'));
     this.espera.clear();
   }
 
-  private encarga<T>(encargo: SinId<Encargo>, aMano: () => T): Promise<T> {
+  encarga<T>(encargo: SinId<Encargo>, aMano: () => T): Promise<T> {
     const luego = () => new Promise<T>((bien, mal) => {
       setTimeout(() => {
         try { bien(aMano()); } catch (e) { mal(e as Error); }
@@ -57,6 +57,13 @@ export class Fabrica {
       this.obrero!.postMessage({ ...encargo, id });
     }).catch(luego);
   }
+}
+
+export class Fabrica {
+  /** Uno inventa niveles y otro piensa las pistas: así una pista no tiene que esperar a que se acabe un nivel. */
+  private readonly inventor = new Obrero();
+  private readonly pensador = new Obrero();
+  private readonly hechos = new Map<string, Promise<Nivel>>();
 
   /** ¿Existe ese nivel? La escuela se acaba; las dificultades no. */
   existe(modo: number, numero: number): boolean {
@@ -69,7 +76,7 @@ export class Fabrica {
     if (!p) {
       if (modo === ESCUELA) p = Promise.resolve(leccion(numero));
       else if (estaPreparado(modo, numero)) p = Promise.resolve(genera(modo, numero));
-      else p = this.encarga({ orden: 'genera', dif: modo, numero }, () => genera(modo, numero));
+      else p = this.inventor.encarga({ orden: 'genera', dif: modo, numero }, () => genera(modo, numero));
       p.catch(() => this.hechos.delete(clave));
       this.hechos.set(clave, p);
       if (this.hechos.size > 40) this.hechos.delete(this.hechos.keys().next().value!);
@@ -83,6 +90,6 @@ export class Fabrica {
   }
 
   pista(nivel: Nivel, estado: Uint8Array, atras: Uint8Array[]): Promise<Pista> {
-    return this.encarga({ orden: 'pista', nivel, estado, atras }, () => buscaPista(nivel, estado, atras));
+    return this.pensador.encarga({ orden: 'pista', nivel, estado, atras }, () => buscaPista(nivel, estado, atras));
   }
 }

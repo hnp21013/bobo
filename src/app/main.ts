@@ -33,6 +33,7 @@ class Bobo implements App {
     escuchaEntradas(canvas, this.ui, (x, y) => this.pantalla.aqui(x, y), {
       desliza: (d) => { this.escena.desliza?.(d); this.aviva(); },
       toca: (x, y) => { this.escena.toca?.(x, y); this.aviva(); },
+      deshaz: () => { this.escena.deshaz?.(); this.aviva(); },
       tecla: (k) => {
         this.aviva();
         if (k === 'Escape') { this.escena.atras(); return true; }

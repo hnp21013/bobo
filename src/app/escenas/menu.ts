@@ -5,11 +5,11 @@ import { NUM_LECCIONES } from '../../juego/escuela.ts';
 import { COSA } from '../../juego/palabras.ts';
 import { AMARILLO, BLANCO, BRILLO, CIAN, MAGENTA, NEGRO, ROJO, VERDE } from '../../pantalla/colores.ts';
 import { COSA_DIBUJO } from '../../pantalla/fichas.ts';
-import { anchoFina, anchoTexto } from '../../pantalla/lienzo.ts';
+import { anchoFina, anchoTexto, renglones } from '../../pantalla/lienzo.ts';
 import { ESCUELA } from '../fabrica.ts';
 import { cuantas, datos, guarda, jugador, siguiente } from '../guardado.ts';
 import { icono, type Icono } from '../interfaz.ts';
-import type { App, Escena } from './base.ts';
+import { flash, type App, type Escena } from './base.ts';
 import { Juego } from './juego.ts';
 import { Jugadores } from './jugadores.ts';
 import { Niveles } from './niveles.ts';
@@ -150,5 +150,31 @@ export class Menu implements Escena {
       const q = Math.round(mx + mw - mapa / 2);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) l.caja(q + a * 6 - 2, cy + b * 6 - 2, 4, 4, g2 ? NEGRO : m.color);
     });
+    if (j.novedad) this.pintaNovedad(t);
+  }
+
+  /** A quien ya jugaba con la primera versión se le cuenta, una sola vez, por qué empieza todo de nuevo. */
+  private pintaNovedad(t: number): void {
+    const { pantalla: p, ui, sonido } = this.app;
+    const { l } = p;
+    const j = jugador();
+    ui.soloLoNuevo();
+    const w = Math.min(p.tumbada ? 300 : 212, p.ancho - 12);
+    const letras = Math.floor((w - 16) / 8);
+    const texto = renglones(`AHORA CADA NIVEL ESCONDE UNA IDEA RARA. HAY QUE PENSAR MUCHO MÁS.${j.antiguas ? ` TUS ${j.antiguas} ESTRELLAS SIGUEN CONTANDO.` : ''}`, letras);
+    const dedo = renglones('AL DESLIZAR EL DEDO DAS UN SOLO PASO. SI NO LO SUELTAS, SIGUES ANDANDO.', letras);
+    const h = 80 + (texto.length + dedo.length) * 11;
+    const x = Math.round((p.ancho - w) / 2);
+    const y = Math.round((p.alto - h) / 2);
+    l.caja(x - 3, y - 3, w + 6, h + 6, NEGRO);
+    l.marco(x, y, w, h, CIAN + BRILLO, 2);
+    l.centrado('¡NIVELES NUEVOS!', x + w / 2, y + 11, flash(t) ? AMARILLO + BRILLO : BLANCO + BRILLO);
+    texto.forEach((r, i) => l.centrado(r, x + w / 2, y + 27 + i * 11, BLANCO + BRILLO));
+    dedo.forEach((r, i) => l.centrado(r, x + w / 2, y + 33 + (texto.length + i) * 11, VERDE + BRILLO));
+    ui.cartel(l, { id: 'vamos', x: x + Math.round(w / 2) - 50, y: y + h - 38, w: 100, h: 28, color: VERDE + BRILLO, lleno: true, texto: '¡VAMOS!', al: () => {
+      delete j.novedad;
+      guarda();
+      sonido.reglaNueva();
+    } });
   }
 }

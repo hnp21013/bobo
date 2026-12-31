@@ -2,7 +2,7 @@
 
 import { S_GANA, type Dir } from '../../juego/motor.ts';
 import { nivelDeTexto } from '../../juego/nivel.ts';
-import { PROP } from '../../juego/palabras.ts';
+import { PROP, TXT_Y } from '../../juego/palabras.ts';
 import { Partida } from '../../juego/partida.ts';
 import { TEMAS } from '../../juego/temas.ts';
 import { LADO } from '../../pantalla/fichas.ts';
@@ -25,6 +25,8 @@ const GUIONES: Record<number | string, Guion> = {
   [PROP.MALO]: { dibujo: `FUEGO ES MALO . . .\nbobo . . fuego . .\n${TU}`, pasos: '000' },
   [PROP.ABRE]: { dibujo: `LLAVE ES ABRE . . .\nbobo llave . puerta . .\n${TU}\nPUERTA ES CIERRA . . .`, pasos: '00 000' },
   [PROP.CIERRA]: { dibujo: `PUERTA ES CIERRA . . .\nbobo . . puerta . .\n${TU}`, pasos: '0000 0 0' },
+  [TXT_Y]: { dibujo: 'PATO Y ROCA ES TÚ .\npato . roca . . .', pasos: '000 22' },
+  hundir: { dibujo: `AGUA ES HUNDE . . .\nbobo . FLOR . agua .\n${TU}`, pasos: '0000 0' },
   magia: { dibujo: `ROCA ES . BANDERA bobo .\nroca . roca . roca .\n${TU}`, pasos: '  2' },
   romper: { dibujo: `MURO ES DURO muro . .\n. . bobo . . .\n${TU}`, pasos: '  3' },
 };

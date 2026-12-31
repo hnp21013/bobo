@@ -100,9 +100,16 @@ export function pintaTablero(l: Lienzo, v: Vista, tema: Tema, ox: number, oy: nu
   for (let i = 0; i < v.tipo.length; i++) if (v.pos[i] !== MUERTO && !oculta?.(i)) indices.push(i);
   indices.sort((a, b) => capa(v.tipo[a]!) - capa(v.tipo[b]!) || a - b);
 
+  // Una palabra encima de una roca la tapa entera. Para que nadie olvide que está ahí, de vez en cuando la
+  // palabra se aparta un momento.
+  const debajo = new Set<number>();
+  for (const i of indices) if (!esPalabra(v.tipo[i]!)) debajo.add(v.pos[i]!);
+  const asoma = foto % 6 === 5;
+
   for (const i of indices) {
     const t = v.tipo[i]!;
     const c = v.pos[i]!;
+    if (asoma && esPalabra(t) && debajo.has(c)) continue;
     const [dx, dy] = mueve?.(i) ?? [0, 0];
     const x = ox + (c % v.ancho) * LADO + dx;
     const y = oy + Math.floor(c / v.ancho) * LADO + dy;

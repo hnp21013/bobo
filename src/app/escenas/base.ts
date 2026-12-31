@@ -21,6 +21,8 @@ export interface Escena {
   movida?(t: number): boolean;
   desliza?(dir: Dir): void;
   toca?(x: number, y: number): void;
+  /** Con dos dedos, o dejando uno puesto. */
+  deshaz?(): void;
   tecla?(nombre: string): boolean;
   /** Botón de atrás de Android. Devuelve falso si ya no hay a dónde volver. */
   atras(): boolean;

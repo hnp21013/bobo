@@ -2,7 +2,6 @@
 
 import { tipoDe, textoDe, esPalabra } from './palabras.ts';
 import { Motor } from './motor.ts';
-import type { Parte } from './resolutor.ts';
 
 export interface Nivel {
   ancho: number;
@@ -11,15 +10,11 @@ export interface Nivel {
   pos: number[];
   /** Nombre del decorado (colores del borde y del suelo). */
   tema: string;
-  /** Qué clase de puzle es. */
-  receta: string;
   titulo: string;
-  /** Pasos y empujones de la mejor solución que conoce el ordenador. */
+  /** Pasos de la solución que conoce el ordenador, o 0 si no se sabe. */
   pasos: number;
-  empujones: number;
-  /** El plan con el que se construyó: ayuda a encontrar pistas en los niveles grandes. */
-  partes: Parte[];
-  alFinal: number[];
+  /** Pistas para pensar, de la idea más importante a la menos: no dicen qué hay que empujar. */
+  consejos: string[];
 }
 
 export function estadoInicial(nivel: Nivel): Uint8Array {
@@ -40,8 +35,7 @@ export function nivelDeTexto(dibujo: string, tema = 'castillo', titulo = ''): Ni
   const filas = dibujo.trim().split('\n').map((f) => f.trim().split(/\s+/));
   const ancho = filas[0]!.length;
   const nivel: Nivel = {
-    ancho, alto: filas.length, tipo: [], pos: [], tema, receta: 'a mano', titulo, pasos: 0, empujones: 0,
-    partes: [], alFinal: [],
+    ancho, alto: filas.length, tipo: [], pos: [], tema, titulo, pasos: 0, consejos: [],
   };
   filas.forEach((fila, y) => {
     if (fila.length !== ancho) throw new Error(`La fila ${y + 1} tiene ${fila.length} casillas y no ${ancho}`);

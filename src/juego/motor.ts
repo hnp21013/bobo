@@ -10,6 +10,7 @@
 import {
   NUM_TIPOS, PROP, TXT_ES, TXT_NOMBRE, TXT_PROP, TXT_Y, esNombre, esPalabra, esPropiedad,
 } from './palabras.ts';
+import { Azar } from './azar.ts';
 
 export const DER = 0;
 export const ABA = 1;
@@ -50,12 +51,47 @@ const MALO = bit(PROP.MALO);
 const ABRE = bit(PROP.ABRE);
 const CIERRA = bit(PROP.CIERRA);
 
+/**
+ * Un número al azar por cada regla posible. La firma de un conjunto de reglas es la suma de los suyos, y
+ * así "la roca es META y el muro es TÚ" no se confunde con "la roca es TÚ y el muro es META".
+ */
+const FIRMAS = new Int32Array(TXT_NOMBRE * 128);
+{
+  const azar = new Azar(1982, 48);
+  for (let i = 0; i < FIRMAS.length; i++) FIRMAS[i] = azar.bruto() | 0;
+}
+
 export interface Regla {
   sujeto: number;
   /** Tipo de la palabra de la derecha: una propiedad o el nombre de otra cosa. */
   objeto: number;
   /** Casillas de la frase, en orden de lectura. */
   celdas: number[];
+}
+
+/**
+ * Lo que no se va a mover nunca (ver esencia.ts). El motor lo trata como parte del suelo, y así solo
+ * tiene que ocuparse de unas pocas piezas.
+ */
+export interface Fondo {
+  /** Qué hay fijo en cada casilla, o NADIE. */
+  readonly tipo: Uint8Array;
+  /** Reglas escritas con palabras fijas que nadie puede romper ni alargar. */
+  readonly reglas: readonly (readonly [sujeto: number, objeto: number])[];
+  /** Palabras ES fijas con las que sí se puede llegar a formar una frase, y en qué sentido se lee. */
+  readonly eses: readonly (readonly [celda: number, dir: Dir])[];
+}
+export const NADIE = 255;
+
+/** Copia de las reglas activas, para volver a ellas sin tener que leer el tablero otra vez. */
+export interface FotoReglas {
+  readonly props: Uint8Array;
+  readonly bits: Uint8Array;
+  readonly transforma: Int8Array;
+  readonly sujetos: readonly number[];
+  readonly hayTransforma: boolean;
+  readonly firma: number;
+  readonly algunas: number;
 }
 
 export class Motor {
@@ -76,8 +112,10 @@ export class Motor {
   /** transforma[cosa] = en qué se convierte, o -1. */
   readonly transforma = new Int8Array(TXT_NOMBRE).fill(-1);
   hayTransforma = false;
-  /** Tipos que no se dejan empujar. Lo usa el resolutor para centrarse en unas pocas piezas. */
-  private congelados: Uint8Array | null = null;
+  /** Una regla (sujeto · 256 + objeto) que no hace efecto aunque esté escrita. Sirve para saber si hace falta. */
+  ignora = -1;
+  /** Una regla que hace efecto aunque no esté escrita. */
+  siempre = -1;
   /** Número que identifica el conjunto de reglas activas. */
   firma = 0;
   /** Todas las propiedades que tiene alguna cosa: si nadie HUNDE, no hay que buscar hundidos. */
@@ -97,16 +135,15 @@ export class Motor {
   private eses: number[] = [];
   /** Cosas que tienen ahora mismo alguna regla. */
   private readonly sujetos: number[] = [];
-  private readonly copia = {
-    props: new Uint8Array(TXT_NOMBRE), bits: new Uint8Array(TXT_NOMBRE), transforma: new Int8Array(TXT_NOMBRE),
-    sujetos: [] as number[], hayTransforma: false, firma: 0, algunas: 0,
-  };
   private readonly enCadena: Uint8Array;
   private readonly cadena: Uint8Array;
   private readonly tus: Int16Array;
   private textoCambia = false;
+  private readonly fondo: Fondo | null;
+  /** La rejilla cuando solo está lo que no se mueve. */
+  private readonly rejillaFija: Uint8Array;
 
-  constructor(ancho: number, alto: number, n: number) {
+  constructor(ancho: number, alto: number, n: number, fondo: Fondo | null = null) {
     this.ancho = ancho;
     this.alto = alto;
     this.celdas = ancho * alto;
@@ -134,6 +171,43 @@ export class Motor {
     this.cadena = new Uint8Array(Math.max(ancho, alto) + 1);
     this.tus = new Int16Array(n);
     this.bits.fill(B_EMPUJA, TXT_NOMBRE); // las palabras siempre se empujan
+    this.fondo = fondo;
+    this.rejillaFija = new Uint8Array(this.celdas);
+    fondo?.tipo.forEach((t, c) => {
+      if (t === NADIE) return;
+      this.rejillaFija[c] = B_DURO;
+      if (esPalabra(t)) this.texto[c] = t;
+    });
+  }
+
+  fotoReglas(): FotoReglas {
+    return {
+      props: this.props.slice(0, TXT_NOMBRE), bits: this.bits.slice(0, TXT_NOMBRE), transforma: this.transforma.slice(),
+      sujetos: this.sujetos.slice(), hayTransforma: this.hayTransforma, firma: this.firma, algunas: this.algunas,
+    };
+  }
+
+  /** Pone unas reglas ya conocidas. Tienen que ser las que hay escritas en el tablero. */
+  ponReglas(f: FotoReglas): void {
+    const { sujetos } = this;
+    for (let k = 0; k < sujetos.length; k++) {
+      const t = sujetos[k]!;
+      this.props[t] = 0;
+      this.bits[t] = 0;
+      this.transforma[t] = -1;
+    }
+    sujetos.length = 0;
+    for (let k = 0; k < f.sujetos.length; k++) {
+      const t = f.sujetos[k]!;
+      sujetos.push(t);
+      this.props[t] = f.props[t]!;
+      this.bits[t] = f.bits[t]!;
+      this.transforma[t] = f.transforma[t]!;
+    }
+    this.hayTransforma = f.hayTransforma;
+    this.firma = f.firma;
+    this.algunas = f.algunas;
+    this.textoCambia = false;
   }
 
   /** Pone el tablero en ese estado y lee las reglas que hay escritas. */
@@ -148,41 +222,6 @@ export class Motor {
       }
     }
     this.analiza();
-  }
-
-  /** Recuerda las reglas actuales para volver a ellas sin tener que leer el tablero otra vez. */
-  guardaReglas(): void {
-    const c = this.copia;
-    for (let t = 0; t < TXT_NOMBRE; t++) {
-      c.props[t] = this.props[t]!;
-      c.bits[t] = this.bits[t]!;
-      c.transforma[t] = this.transforma[t]!;
-    }
-    c.sujetos = this.sujetos.slice();
-    c.hayTransforma = this.hayTransforma;
-    c.firma = this.firma;
-    c.algunas = this.algunas;
-  }
-
-  recuperaReglas(): void {
-    const c = this.copia;
-    for (let t = 0; t < TXT_NOMBRE; t++) {
-      this.props[t] = c.props[t]!;
-      this.bits[t] = c.bits[t]!;
-      this.transforma[t] = c.transforma[t]!;
-    }
-    this.sujetos.length = 0;
-    for (const s of c.sujetos) this.sujetos.push(s);
-    this.hayTransforma = c.hayTransforma;
-    this.firma = c.firma;
-    this.algunas = c.algunas;
-  }
-
-  /** Deja que solo se empujen esos tipos; con null, todos. Hay que cargar un estado después. */
-  soloMueve(tipos: readonly number[] | null): void {
-    this.congelados = tipos && new Uint8Array(NUM_TIPOS).fill(1);
-    for (const t of tipos ?? []) this.congelados![t] = 0;
-    for (let t = TXT_NOMBRE; t < NUM_TIPOS; t++) this.bits[t] = this.congelados?.[t] ? B_DURO : B_EMPUJA;
   }
 
   /** ¿Queda alguien a quien mover? */
@@ -384,7 +423,7 @@ export class Motor {
 
   llenaRejilla(): void {
     const { n, tipo, pos, bits, rejilla } = this;
-    rejilla.fill(0);
+    rejilla.set(this.rejillaFija);
     for (let i = 0; i < n; i++) {
       const c = pos[i]!;
       if (c !== MUERTO) rejilla[c]! |= bits[tipo[i]!]!;
@@ -415,7 +454,7 @@ export class Motor {
       let b = 0;
       // Una llave (ABRE) también se empuja, y una puerta (CIERRA) también corta el paso:
       // así hacen falta menos frases en el tablero.
-      if (p & (EMPUJA | ABRE)) b |= this.congelados?.[t] ? B_DURO : B_EMPUJA;
+      if (p & (EMPUJA | ABRE)) b |= B_EMPUJA;
       else if (p & CIERRA) b |= B_PUERTA;
       else if (p & DURO) b |= B_DURO;
       if (p & HUNDE) b |= B_HUNDE;
@@ -434,6 +473,11 @@ export class Motor {
     for (let k = 0; k < palabras.length; k++) {
       const i = palabras[k]!;
       if (pos[i] !== MUERTO) texto[pos[i]!] = tipo[i]!;
+    }
+    if (this.siempre >= 0) this.regla(this.siempre >> 8, this.siempre & 255);
+    if (this.fondo) {
+      for (const [sujeto, objeto] of this.fondo.reglas) this.regla(sujeto, objeto);
+      for (const [c, dir] of this.fondo.eses) this.lee(c, dir, apunta);
     }
     for (let k = 0; k < eses.length; k++) {
       const c = pos[eses[k]!]!;
@@ -483,6 +527,7 @@ export class Motor {
   }
 
   private regla(sujeto: number, objeto: number): void {
+    if (sujeto * 256 + objeto === this.ignora) return;
     if (!this.props[sujeto] && this.transforma[sujeto] === -1) this.sujetos.push(sujeto);
     // Las reglas repetidas no cambian la firma; por eso solo se suma la primera vez.
     if (esPropiedad(objeto)) {
@@ -497,7 +542,7 @@ export class Motor {
       // "X ES X" manda sobre cualquier otra: la cosa se queda como está.
       if (ya < 0 || destino === sujeto || (ya !== sujeto && destino < ya)) this.transforma[sujeto] = destino;
     }
-    this.firma = (this.firma + Math.imul(sujeto * 128 + objeto + 1, 0x9e3779b1)) | 0;
+    this.firma = (this.firma + FIRMAS[sujeto * 128 + objeto]!) | 0;
   }
 
   /** Las reglas activas con las casillas de cada frase, para iluminarlas en pantalla. */

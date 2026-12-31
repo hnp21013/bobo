@@ -161,5 +161,5 @@ export const NUM_LECCIONES = LECCIONES.length;
 
 export function leccion(numero: number): Nivel & { ayuda: string } {
   const l = LECCIONES[numero - 1]!;
-  return { ...nivelDeTexto(l.dibujo, l.tema, l.titulo), receta: 'escuela', ayuda: l.ayuda };
+  return { ...nivelDeTexto(l.dibujo, l.tema, l.titulo), ayuda: l.ayuda };
 }

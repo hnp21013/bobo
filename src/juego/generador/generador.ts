@@ -1,256 +1,209 @@
-// Generador de niveles infinitos. `genera(dificultad, número)` da siempre el mismo nivel para los
-// mismos datos, en cualquier aparato: así dos hermanos pueden hablar del "nivel 12 de FÁCIL".
+// De dónde salen los niveles. `genera(dificultad, número)` da siempre el mismo nivel para los mismos
+// datos, en cualquier aparato: así dos hermanos pueden hablar del "nivel 12 de FÁCIL".
+//
+// Los primeros de cada dificultad están ya escogidos, entre miles, en banco.ts. Cuando se acaban, se
+// inventan: se toma uno de los mejores y se hace evolucionar aquí mismo hasta que es otro, vigilando que
+// siga necesitando ideas igual de raras y que no se vuelva fácil. Por eso no se terminan nunca.
 
 import { Azar } from '../azar.ts';
-import { Motor } from '../motor.ts';
 import type { Nivel } from '../nivel.ts';
-import { Resolutor } from '../resolutor.ts';
+import { Motor } from '../motor.ts';
+import { COSA, NUM_TIPOS, PROP, TXT_NOMBRE, TXT_PROP, esNombre, esPropiedad, palabraDe, palabraProp } from '../palabras.ts';
 import { TEMAS, type Tema } from '../temas.ts';
-import { NoCabe } from './obra.ts';
-import { construye, type Candado, type Meta, type Obrado, type Plan } from './recetas.ts';
-import { SEMILLAS } from './semillas.ts';
-import { mideSolucion, type Medida } from './medida.ts';
+import { BANCO } from './banco.ts';
+import { NADA, copia, gira, type Boceto } from './boceto.ts';
+import { Juez, MAX_TABLEROS, huellaDe, pule } from './forja.ts';
+import { escribeIdeas, escribeTablero, leeIdeas, leeTablero, type Clave } from './formato.ts';
+import { TALLERES, retoca, type Taller } from './talleres.ts';
+import { consejo, titulosPara } from './titulos.ts';
 
 export interface Dificultad {
   id: string;
   nombre: string;
   /** Una línea para el menú. */
   lema: string;
-  /** Entre cuántos puntos de dificultad deben quedar los niveles. */
-  minimo: number;
-  maximo: number;
-  /** De cuántos niveles válidos se elige: el más fácil al principio, los más difíciles después. */
-  candidatos: number;
-  /** Niveles que tarda en llegar a su dificultad normal. */
-  rampa: number;
-  tamanos: readonly (readonly [number, number])[];
-  recetas: readonly Receta[];
-  /** Tableros que se exploran como mucho buscando atajos. */
-  maxNodos: number;
+  /** Dureza del primer nivel y del último de los escogidos. */
+  desde: number;
+  hasta: number;
 }
 
-interface Receta {
-  meta: Meta;
-  candados: Candado[];
-  lejos?: readonly [number, number];
-  estorbos?: readonly [number, number];
-  senuelos?: readonly [number, number];
-  /** Va de pasear y leer, no de empujar: no se le pide un mínimo de dificultad. */
-  tranquila?: boolean;
-}
-
-const r = (meta: Meta, ...candados: Candado[]): Receta => ({ meta, candados });
-const con = (receta: Receta, mas: Partial<Receta>): Receta => ({ ...receta, ...mas });
-
+// Para hacerse una idea: dándoselos a resolver a cinco IA que no los conocían, los de dureza 10 salían a la
+// primera, los de 30 obligaban a replantearse todo, y de 40 para arriba no salió ninguno. Los de la primera versión
+// del juego, los que se pueden medir, iban de 4 a 10, y el que más llegaba a 15.
 export const DIFICULTADES: readonly Dificultad[] = [
-  {
-    id: 'facilisimo', nombre: 'FACILÍSIMO', lema: 'UNA SOLA IDEA Y POCOS PASOS',
-    minimo: 0, maximo: 80, candidatos: 8, rampa: 40, maxNodos: 1200,
-    tamanos: [[7, 7], [8, 7], [7, 8], [8, 8]],
-    // En este orden aparecen en los primeros niveles; después se barajan.
-    recetas: [
-      con(r('directa'), { estorbos: [5, 9], tranquila: true }), r('directa', 'apartar'), r('incompleta'), r('directa', 'romper'),
-      con(r('lectura'), { estorbos: [0, 4], tranquila: true }), r('directa', 'isla'), r('directa', 'malo'), r('directa', 'llave'),
-      r('bobo'), r('directa', 'puente'),
-    ],
-  },
-  {
-    id: 'facil', nombre: 'FÁCIL', lema: 'PALABRAS QUE CAMBIAN COSAS',
-    minimo: 38, maximo: 120, candidatos: 7, rampa: 50, maxNodos: 1500,
-    tamanos: [[8, 8], [9, 8], [8, 9], [9, 9]],
-    recetas: [
-      con(r('incompleta'), { lejos: [0, 1], estorbos: [2, 6] }), r('directa', 'romper'), r('directa', 'puente'), r('otra'),
-      r('directa', 'llave'), r('magia'), r('directa', 'apartar'), r('directa', 'malo'), r('prop'), r('directa', 'flor'),
-      r('boboY'), r('directa', 'empuja'), r('directa', 'isla'), r('directa', 'otro'), con(r('lectura'), { estorbos: [5, 9], tranquila: true }),
-    ],
-  },
-  {
-    id: 'normal', nombre: 'NORMAL', lema: 'DOS IDEAS A LA VEZ',
-    minimo: 75, maximo: 190, candidatos: 5, rampa: 60, maxNodos: 1500,
-    tamanos: [[9, 9], [10, 9], [9, 10], [10, 10]],
-    recetas: [
-      r('incompleta', 'romper'), r('directa', 'romper', 'isla'), r('otra', 'llave'), r('encerrada', 'romper'), r('incompleta', 'isla'),
-      r('directa', 'malo', 'llave'), r('prop', 'romper'), r('directa', 'flor'), r('incompleta', 'llave'), r('directa', 'empuja'),
-      r('directa', 'llave', 'isla'), r('otra', 'malo'), r('magia', 'romper'), r('directa', 'otro'), r('encerrada', 'malo'),
-      r('directa', 'puente', 'malo'), r('incompleta', 'flor'), r('bobo', 'romper'), r('directa', 'apartar', 'romper'), r('magia', 'isla'),
-    ].map((x) => con(x, { lejos: [0, 2], estorbos: [0, 4] })),
-  },
-  {
-    id: 'dificil', nombre: 'DIFÍCIL', lema: 'PIENSA ANTES DE EMPUJAR',
-    minimo: 130, maximo: 280, candidatos: 4, rampa: 60, maxNodos: 2000,
-    tamanos: [[10, 10], [11, 10], [10, 11]],
-    recetas: [
-      r('incompleta', 'romper', 'isla'), r('otra', 'romper'), r('directa', 'empuja', 'isla'), r('incompleta', 'malo', 'llave'), r('directa', 'flor', 'isla'),
-      r('prop', 'llave', 'isla'), r('otra', 'flor'), r('incompleta', 'empuja'), r('directa', 'romper', 'otro'), r('magia', 'malo', 'llave'),
-      r('incompleta', 'puente', 'malo'), r('prop', 'flor'), r('otra', 'puente', 'romper'), r('directa', 'llave', 'otro'), r('incompleta', 'llave', 'puente'),
-    ].map((x) => con(x, { lejos: [1, 2], estorbos: [0, 5], senuelos: [0, 1] })),
-  },
-  {
-    id: 'genio', nombre: 'GENIO', lema: 'PARA CABEZAS MUY CURIOSAS',
-    minimo: 190, maximo: 450, candidatos: 3, rampa: 60, maxNodos: 2500,
-    tamanos: [[11, 11], [12, 11], [11, 12]],
-    recetas: [
-      r('incompleta', 'romper', 'llave'), r('otra', 'romper', 'isla'), r('directa', 'romper', 'llave', 'isla'), r('incompleta', 'empuja', 'isla'), r('prop', 'romper', 'puente'),
-      r('otra', 'flor', 'isla'), r('incompleta', 'llave', 'isla'), r('magia', 'empuja'), r('directa', 'malo', 'puente', 'romper'), r('otra', 'malo', 'puente'),
-      r('incompleta', 'flor', 'malo'), r('prop', 'malo', 'llave'), r('magia', 'romper', 'llave'), r('otra', 'empuja', 'malo'),
-    ].map((x) => con(x, { lejos: [1, 3], estorbos: [2, 7], senuelos: [0, 2] })),
-  },
+  { id: 'facil', nombre: 'FÁCIL', lema: 'UNA IDEA RARA CADA VEZ', desde: 11, hasta: 23 },
+  { id: 'normal', nombre: 'NORMAL', lema: 'NADA ES LO QUE PARECE', desde: 20, hasta: 31 },
+  { id: 'dificil', nombre: 'DIFÍCIL', lema: 'IDEAS QUE SE CRUZAN', desde: 28, hasta: 40 },
+  { id: 'genio', nombre: 'GENIO', lema: 'PARA MENTES RETORCIDAS', desde: 36, hasta: 50 },
+  { id: 'diabolico', nombre: 'DIABÓLICO', lema: '¿SEGURO QUE SE PUEDE?', desde: 46, hasta: 68 },
 ];
-
-/** Reparte las recetas: primero en orden, luego por tandas barajadas, para que no se repitan seguidas. */
-export function recetaDe(dif: number, numero: number): Receta {
-  const { recetas } = DIFICULTADES[dif]!;
-  const n = recetas.length;
-  const tanda = Math.floor((numero - 1) / n);
-  const orden = recetas.map((_, i) => i);
-  if (tanda > 0) {
-    new Azar(dif, tanda, 777).baraja(orden);
-    // Que la primera de una tanda no repita la última de la anterior.
-    const previa = tanda > 1 ? new Azar(dif, tanda - 1, 777).baraja(recetas.map((_, i) => i))[n - 1]! : n - 1;
-    if (orden[0] === previa) orden.push(orden.shift()!);
-  }
-  return recetas[orden[(numero - 1) % n]!]!;
-}
-
-/**
- * Qué parte de la dificultad le toca a un nivel, de 0 (lo más fácil que salga) a 100. Sube despacio,
- * nunca llega al máximo y uno de cada cinco niveles es un respiro.
- */
-export function exigenciaDe(dif: number, numero: number): number {
-  const { rampa } = DIFICULTADES[dif]!;
-  const sube = Math.floor((70 * Math.min(numero - 1, rampa)) / rampa);
-  const vaiven = new Azar(dif, numero, 555).entre(-12, 12);
-  return Math.max(0, Math.min(85, sube + vaiven - (numero % 5 === 0 ? 25 : 0)));
-}
 
 /** Los decorados van rotando, y cada dificultad empieza por uno distinto. */
 const temaPara = (dif: number, numero: number): Tema =>
   TEMAS[(numero + dif * 3 + Math.floor(numero / TEMAS.length)) % TEMAS.length]!;
 
-export interface Candidato {
-  nivel: Nivel;
-  medida: Medida;
-}
+/** Un nivel al que solo le falta el título, y los que le van bien. */
+interface SinTitulo { nivel: Nivel; titulos: string[] }
 
-/** Por qué no ha valido un intento (para las estadísticas). */
-export type Fallo = 'no cabe' | 'frase de más' | 'sin solución' | 'demasiado grande' | 'atajo' | 'fuera de rango';
-
-interface Montado {
-  nivel: Nivel;
-  inicial: Uint8Array;
-  motor: Motor;
-  obrado: Obrado;
-}
-
-/** Monta el tablero de un intento, sin comprobar si tiene solución. Es muy rápido. */
-function monta(dif: number, numero: number, intento: number): Montado | Fallo {
-  const d = DIFICULTADES[dif]!;
-  const receta = recetaDe(dif, numero);
-  const az = new Azar(dif, numero, intento, 1);
-  const tema = temaPara(dif, numero);
-  const [ancho, alto] = az.uno(d.tamanos);
-  const [l0, l1] = receta.lejos ?? [0, 0];
-  const [s0, s1] = receta.senuelos ?? [0, 0];
-  const plan: Plan = {
-    meta: receta.meta, candados: receta.candados, ancho, alto,
-    lejos: az.entre(l0, l1), senuelos: az.entre(s0, s1), estorbos: receta.estorbos ?? [0, 3],
+/** Le pone a un tablero las cosas de un decorado. */
+function viste(b: Boceto, claves: readonly Clave[], pasos: number, tema: Tema, az: Azar, dif: number): SinTitulo {
+  const como = Array.from({ length: TXT_NOMBRE }, (_, i) => i);
+  const reparte = (cosas: readonly number[], deQue: readonly number[]) => {
+    const elegidas = az.baraja([...deQue]);
+    cosas.forEach((c, i) => { como[c] = elegidas[i]!; });
   };
-
-  let obrado: Obrado;
-  try {
-    obrado = construye(az, tema, plan);
-  } catch (e) {
-    if (e instanceof NoCabe) return 'no cabe';
-    throw e;
-  }
+  reparte([COSA.MURO, COSA.VALLA], tema.muros);
+  reparte([COSA.ROCA, COSA.CAJA], tema.empujables);
+  reparte([COSA.AGUA, COSA.HOYO], tema.hondos);
+  reparte([COSA.FUEGO, COSA.PINCHO], tema.malos);
+  reparte([COSA.BANDERA, COSA.COPA], tema.metas);
+  reparte([COSA.PATO, COSA.ROBOT], tema.otros);
+  const traduce = (t: number): number => (t < TXT_NOMBRE ? como[t]! : esNombre(t) ? palabraDe(como[t - TXT_NOMBRE]!) : t);
 
   const tipo: number[] = [];
   const pos: number[] = [];
-  obrado.o.casilla.forEach((t, c) => {
-    if (t >= 0) {
-      tipo.push(t);
-      pos.push(c);
-    }
+  b.casilla.forEach((t, c) => {
+    if (t === NADA) return;
+    tipo.push(traduce(t));
+    pos.push(c);
   });
-  const inicial = Uint8Array.from([...tipo, ...pos]);
-  const motor = new Motor(ancho, alto, tipo.length);
-  motor.carga(inicial);
-
-  // Las reglas escritas tienen que ser justo las previstas: nada de frases formadas por casualidad.
-  const escritas = motor.reglas().map((x) => `${x.sujeto},${x.objeto}`).sort().join(' ');
-  if (escritas !== [...obrado.o.reglas].sort().join(' ')) return 'frase de más';
-
-  const nivel: Nivel = {
-    ancho, alto, tipo, pos, tema: tema.id,
-    receta: [receta.meta, ...receta.candados].join('+'),
-    titulo: obrado.titulo,
-    partes: obrado.partes, alFinal: obrado.alFinal,
-    pasos: 0, empujones: 0,
+  const suyas = claves.map((k): Clave => ('sujeto' in k ? { ...k, sujeto: traduce(k.sujeto), objeto: traduce(k.objeto) } : k));
+  const m = new Motor(b.ancho, b.alto, tipo.length);
+  m.carga(Uint8Array.from([...tipo, ...pos]));
+  const soyBobo = (m.props[COSA.BOBO]! & (1 << PROP.TU)) !== 0
+    && !suyas.some((k) => k.que === 'formar' && k.sujeto !== COSA.BOBO && k.objeto === palabraProp(PROP.TU));
+  return {
+    nivel: { ancho: b.ancho, alto: b.alto, tipo, pos, tema: tema.id, titulo: '', pasos, consejos: suyas.slice(0, 4).map((k) => consejo(k, soyBobo)) },
+    titulos: titulosPara(suyas, soyBobo, dif === 0),
   };
-  return { nivel, inicial, motor, obrado };
 }
 
-/** Monta y comprueba un intento concreto. */
-export function intenta(dif: number, numero: number, intento: number): Candidato | Fallo {
-  const d = DIFICULTADES[dif]!;
-  const receta = recetaDe(dif, numero);
-  const m = monta(dif, numero, intento);
-  if (typeof m === 'string') return m;
-  const { nivel, inicial, motor, obrado } = m;
-
-  // Primero, ¿se puede ganar haciendo lo previsto? Es una búsqueda corta, parte por parte.
-  const resolutor = new Resolutor(motor);
-  const prevista = resolutor.resuelvePorPartes(inicial, obrado.partes, obrado.alFinal, MAX_PARTE);
-  if (prevista.estado !== 'resuelto') return prevista.estado === 'imposible' ? 'sin solución' : 'demasiado grande';
-  // Después, ¿hay algún atajo? Si lo hay, el nivel vale lo que valga el atajo.
-  const directa = resolutor.resuelve(inicial, d.maxNodos, prevista.coste);
-  let medida = mideSolucion(motor, inicial, prevista, directa.nodos);
-  if (directa.estado === 'resuelto') {
-    const otra = mideSolucion(motor, inicial, directa, directa.nodos);
-    if (otra.puntos <= medida.puntos) medida = otra;
-  }
-  if (medida.reglas < obrado.reglasMin
-    || (obrado.hundir && !medida.hundidos)
-    || (obrado.abrir && !medida.abiertos)
-    || (obrado.transformar && !medida.transformas)
-    || (obrado.empujar && !medida.empujones)) return 'atajo';
-  if (medida.puntos > d.maximo || (!receta.tranquila && medida.puntos < d.minimo)) return 'fuera de rango';
-
-  return { nivel: { ...nivel, pasos: medida.pasos, empujones: medida.empujones }, medida };
-}
-
-const MAX_PARTE = 1500;
-/** Intentos tras los que se conforma con los candidatos que tenga. */
-const PACIENCIA = 90;
+let juez: Juez | null = null;
 
 /**
- * Busca el nivel: reúne unos cuantos candidatos válidos y elige uno según lo exigente que toque ser.
- * `intento` permite volver a montarlo directamente con `intenta`, sin buscar.
+ * Lo que se trabaja para convertir un nivel del banco en otro distinto: retoques que se prueban, retoques
+ * que tienen que salir bien, y tableros que se miran en total. Contando tableros y no segundos, todos los
+ * móviles inventan el mismo nivel, y ninguno tarda una eternidad.
  */
-export function busca(dif: number, numero: number): Candidato & { intento: number } {
-  const { candidatos, nombre } = DIFICULTADES[dif]!;
-  const validos: (Candidato & { intento: number })[] = [];
-  for (let i = 0; validos.length < candidatos && (i < PACIENCIA || !validos.length); i++) {
-    const c = intenta(dif, numero, i);
-    if (typeof c !== 'string') validos.push({ ...c, intento: i });
-    if (i > 5000) throw new Error(`No sale el nivel ${numero} de ${nombre}`);
+const RETOQUES = 220;
+const BASTAN = 24;
+const DISTINTO = 6;
+const PRESUPUESTO = 260000;
+
+/** Un taller que trabaja con lo que ya hay en el tablero y alguna cosa más. */
+function tallerPara(b: Boceto, az: Azar): Taller {
+  const cosas = new Set<number>([COSA.MURO]);
+  const props = new Set<number>();
+  for (const t of b.casilla) {
+    if (t >= 0 && t < TXT_NOMBRE && t !== COSA.BOBO) cosas.add(t);
+    else if (t >= 0 && t < NUM_TIPOS && esNombre(t) && t !== palabraDe(COSA.BOBO)) cosas.add(t - TXT_NOMBRE);
+    else if (t >= 0 && esPropiedad(t)) props.add(t - TXT_PROP);
   }
-  validos.sort((x, y) => x.medida.puntos - y.medida.puntos || x.intento - y.intento);
-  return validos[Math.floor((exigenciaDe(dif, numero) * (validos.length - 1) + 50) / 100)]!;
+  const otro = az.uno(TALLERES);
+  cosas.add(az.uno(otro.cosas));
+  props.add(az.uno(otro.props));
+  return { id: 'aparte', lados: [4, 9], cosas: [...cosas], props: [...props], gustos: [], y: otro.y ?? 0 };
 }
 
+export interface Invento {
+  b: Boceto;
+  claves: Clave[];
+  pasos: number;
+  /** Para las estadísticas. */
+  dureza: number;
+  cambios: number;
+}
+
+/** Inventa un nivel nuevo, tan retorcido como los del final de su dificultad. */
+export function inventa(dif: number, numero: number): Invento {
+  const az = new Azar(dif, numero, 2027);
+  const suyos = BANCO[dif]!;
+  // La madre, de la mitad más dura; así no se repiten hasta pasados muchos niveles.
+  const mitad = Math.floor(suyos.length / 2);
+  let mejor: Invento | null = null;
+  for (let vez = 0; vez < 4; vez++) {
+    const v = desciende(az, suyos[mitad + (((numero + 17 * vez) * 7919) % (suyos.length - mitad))]!, az.uno(suyos));
+    // Al pulirlo puede haberse quedado otra vez como su madre, o como otro del banco: entonces no es nuevo.
+    if (yaEsta(v.b)) v.cambios = 0;
+    if (!mejor || v.cambios > mejor.cambios) mejor = v;
+    if (v.cambios >= DISTINTO) break; // si no, se prueba con otra madre
+  }
+  return mejor!;
+}
+
+let escogidos: Set<string> | null = null;
+
+/** ¿Es uno de los niveles del banco, quizá girado? */
+function yaEsta(b: Boceto): boolean {
+  escogidos ??= new Set(BANCO.flat().map((l) => l.split(' ')[0]!));
+  return escogidos.has(escribeTablero(b)) || escogidos.has(escribeTablero(gira(b)));
+}
+
+/** Hace evolucionar un nivel del banco hasta que es otro. */
+function desciende(az: Azar, linea: string, otraLinea: string): Invento {
+  juez ??= new Juez(MAX_TABLEROS);
+  const madre = leeTablero(linea.split(' ')[0]!);
+  const original = juez.mira(madre)!;
+  let b = madre;
+  let ficha = original;
+  let huella = huellaDe(b, ficha);
+  let cambios = 0;
+  const taller = tallerPara(madre, az);
+  const otra = leeTablero(otraLinea.split(' ')[0]!);
+  const antes = juez.gastado;
+  for (let i = 0; i < RETOQUES && cambios < BASTAN && juez.gastado - antes < PRESUPUESTO; i++) {
+    const c = retoca(az, taller, b, huella, otra);
+    const f = juez.mira(c, Math.min(MAX_TABLEROS, 500 + 2 * original.nodos));
+    if (!f || f.ruido > 2 || f.parpadea || f.ingenio < 0.85 * original.ingenio || f.dureza < 0.92 * original.dureza || f.dureza > 1.3 * original.dureza) continue;
+    b = c;
+    ficha = f;
+    huella = huellaDe(b, f);
+    cambios++;
+  }
+  ({ b, ficha } = pule(juez, b, ficha));
+  return { b, claves: leeIdeas(escribeIdeas(ficha.ideas)), pasos: juez.pasos(b), dureza: ficha.dureza, cambios };
+}
+
+function prepara(dif: number, numero: number): SinTitulo {
+  const az = new Azar(dif, numero, 48);
+  const tema = temaPara(dif, numero);
+  const guardado = BANCO[dif]?.[numero - 1];
+  let b: Boceto;
+  let claves: Clave[];
+  let pasos: number;
+  if (guardado) {
+    const [tablero, cuantos, ...ideas] = guardado.split(' ');
+    b = leeTablero(tablero!);
+    claves = leeIdeas(ideas.join(' '));
+    pasos = Number(cuantos);
+  } else ({ b, claves, pasos } = inventa(dif, numero));
+  if (az.porciento(50)) b = gira(b);
+  return viste(copia(b), claves, pasos, tema, az, dif);
+}
+
+const repartidos: string[][] = [];
+
 /**
- * El nivel que toca. Los primeros de cada dificultad están ya elegidos (ver semillas.ts) y salen al
- * instante; los demás hay que buscarlos, y eso tarda un poco.
+ * Los títulos de los niveles escogidos se reparten todos de una vez: a cada nivel le toca, de los que le van
+ * bien, el que lleve más tiempo sin salir. Así no hay dos cercanos que se llamen igual.
  */
+function titulosDelBanco(dif: number): string[] {
+  const ultimo = new Map<string, number>();
+  return repartidos[dif] ??= BANCO[dif]!.map((_, i) => {
+    const { titulos } = prepara(dif, i + 1);
+    const k = (i + 5 * dif) % titulos.length; // que cada dificultad empiece por títulos distintos
+    const turno = [...titulos.slice(k), ...titulos.slice(0, k)];
+    const suyo = turno.reduce((a, b) => ((ultimo.get(b) ?? -1) < (ultimo.get(a) ?? -1) ? b : a));
+    ultimo.set(suyo, i);
+    return suyo;
+  });
+}
+
 export function genera(dif: number, numero: number): Nivel {
-  const guardada = SEMILLAS[dif]?.[numero - 1];
-  if (guardada) {
-    const [intento, pasos, empujones] = guardada;
-    const m = monta(dif, numero, intento);
-    if (typeof m !== 'string') return { ...m.nivel, pasos, empujones };
-  }
-  return busca(dif, numero).nivel;
+  const { nivel, titulos } = prepara(dif, numero);
+  nivel.titulo = estaPreparado(dif, numero) ? titulosDelBanco(dif)[numero - 1]! : titulos[numero % titulos.length]!;
+  return nivel;
 }
 
-export const estaPreparado = (dif: number, numero: number): boolean => SEMILLAS[dif]?.[numero - 1] !== undefined;
+/** ¿Está ya escogido, o hay que inventarlo? Inventar tarda unos segundos. */
+export const estaPreparado = (dif: number, numero: number): boolean => numero <= (BANCO[dif]?.length ?? 0);
