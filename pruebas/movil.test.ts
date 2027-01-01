@@ -170,9 +170,12 @@ describe('en un móvil', { concurrency: 4, skip: saltar }, () => {
     const manda = (type: string, touchPoints: object[]) => p.manda('Input.dispatchTouchEvent', { type, touchPoints });
     await manda('touchStart', [apoyado]);
     await pausa(700);
-    for (const [k, tipo] of ['touchStart', 'touchMove', 'touchMove'].entries()) await manda(tipo, [apoyado, { x: x + 100, y: y - 40 * k, id: 6 }]);
-    // Chrome levanta los dedos que se le nombran: el que se ha deslizado, y no el pulgar.
-    await manda('touchEnd', [{ x: x + 100, y: y - 80, id: 6 }]);
+    // Seguidos y sin esperar respuesta, como en `desliza`: si no, con el ordenador cargado el dedo parecería quieto.
+    await Promise.all([
+      ...['touchStart', 'touchMove', 'touchMove'].map((tipo, k) => manda(tipo, [apoyado, { x: x + 100, y: y - 40 * k, id: 6 }])),
+      // Chrome levanta los dedos que se le nombran: el que se ha deslizado, y no el pulgar.
+      manda('touchEnd', [{ x: x + 100, y: y - 80, id: 6 }]),
+    ]);
     await pausa(500);
     assert.equal(await pasos(), quedan + 1);
     assert.equal((await rastro()).at(-1), '3');
