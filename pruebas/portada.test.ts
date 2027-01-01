@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Lienzo } from '../src/pantalla/lienzo.ts';
-import { encuadra, portada, reflejo, rotulo } from '../src/pantalla/portada.ts';
+import { encuadra, PARPADOS, portada, reflejo, rotulo } from '../src/pantalla/portada.ts';
 import { FESTEJO, PROFESOR, RETRATOS } from '../src/pantalla/retratos.ts';
 import { icono } from '../herramientas/icono.ts';
 
@@ -41,6 +41,43 @@ test('y los respeta también en movimiento, cargando y con el Bobo de cualquier 
   }
 });
 
+test('la rejilla de la pantalla completa incluye el borde y parte de (0,0)', () => {
+  for (const [w, h] of [[234, 507], [507, 234], [216, 480], [480, 216], [320, 200]] as const) {
+    const e = encuadra(w, h);
+    const l = new Lienzo(Math.ceil(w / 8) * 8, Math.ceil(h / 8) * 8);
+    for (const t of [0, 1300, 2470, 3620]) {
+      l.borra(1);
+      portada(l, e, 14, t, -1, true);
+      for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) {
+        const colores = new Set<number>();
+        for (let j = y; j < y + 8; j++) for (let i = x; i < x + 8; i++) colores.add(l.px[j * l.ancho + i]!);
+        assert.ok(colores.size <= 2, `${w}×${h} en ${x},${y}`);
+      }
+    }
+  }
+});
+
+test('al pestañear, el ojo se cierra entero: solo queda la raya de las pestañas', () => {
+  const lados = new Set<number>();
+  for (const [w, h] of [[216, 480], [338, 216], [320, 200], [293, 220], [176, 176]] as const) {
+    const e = encuadra(w, h);
+    lados.add(e.lado);
+    for (const [k, o] of PARPADOS.entries()) {
+      const l = new Lienzo(w, h);
+      portada(l, e, 14, 2 * o.cada - o.en + 70, -1, true); // en mitad de su pestañeo
+      const [cx, cy, rx, ry] = [o.x * e.lado, o.y * e.lado, o.rx * e.lado, o.ry * e.lado];
+      for (let i = Math.ceil(cx - rx); i + 1 <= cx + rx; i++) {
+        let negros = 0;
+        for (let j = Math.floor(cy - ry); j <= cy + ry; j++) {
+          if (((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cy) / ry) ** 2 <= 1 && !l.px[(e.y + e.ay + j) * w + e.x + e.ax + i]) negros++;
+        }
+        assert.ok(negros <= 4, `lámina de ${e.lado}, ojo ${k}, columna ${i}: ${negros} puntos negros`);
+      }
+    }
+  }
+  assert.deepEqual([...lados], [184, 152, 120, 96, 64], 'hay que mirar las cinco láminas');
+});
+
 test('la portada cabe en cualquier pantalla sin que se pisen sus tres piezas', () => {
   const muescas = [{ arriba: 0, derecha: 0, abajo: 0, izquierda: 0 }, { arriba: 9, derecha: 3, abajo: 6, izquierda: 11 }];
   for (const m of muescas) for (let ancho = 176; ancho <= 640; ancho += 7) for (let alto = 176; alto <= 640; alto += 7) {
@@ -48,7 +85,11 @@ test('la portada cabe en cualquier pantalla sin que se pisen sus tres piezas', (
     const r = rotulo(e.grande);
     const que = `${ancho}×${alto}`;
     assert.ok(e.w % 8 === 0 && e.h % 8 === 0, que);
-    assert.ok(e.x >= m.izquierda + 8 && e.y >= m.arriba + 8 && e.x + e.w <= ancho - m.derecha - 8 && e.y + e.h <= alto - m.abajo - 8, `${que} se sale del borde`);
+    assert.ok(e.x % 8 === 0 && e.y % 8 === 0, que);
+    // Solo si no caben 20 celdas completas puede reducirse el borde exterior.
+    const borde = (a: number, b: number) => Math.floor(b / 8) - Math.ceil(a / 8) >= 20 ? 8 : 4;
+    const bx = borde(m.izquierda, ancho - m.derecha), by = borde(m.arriba, alto - m.abajo);
+    assert.ok(e.x >= m.izquierda + bx && e.y >= m.arriba + by && e.x + e.w <= ancho - m.derecha - bx && e.y + e.h <= alto - m.abajo - by, `${que} se sale del borde`);
     const piezas = [[e.ax, e.ay, e.lado, e.lado], [e.tx, e.ty, r.ancho, r.alto], [e.vx, e.vy, 144, 16]] as const;
     assert.ok(e.lado >= 64, que);
     for (const [k, [x, y, w, h]] of piezas.entries()) {

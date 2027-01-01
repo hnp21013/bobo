@@ -148,8 +148,16 @@ const AVISO = 144;
  * sigue por detrás del rótulo; tumbado, a la derecha. Nunca se estira: se escoge la lámina que quepa.
  */
 export function encuadra(ancho: number, alto: number, margen = { arriba: 0, derecha: 0, abajo: 0, izquierda: 0 }): Encuadre {
-  const fw = ancho - margen.izquierda - margen.derecha;
-  const fh = alto - margen.arriba - margen.abajo;
+  // La rejilla empieza en la esquina de la pantalla, no en la del marco.
+  // Si el hueco es justo, cedemos unos píxeles de borde para que quepa el aviso.
+  const eje = (inicio: number, fin: number) => {
+    const min = rejilla(inicio + 7);
+    const largo = Math.max(160, rejilla(fin) - min);
+    const origen = Math.min(min, rejilla((inicio + fin - largo) / 2 + 4));
+    return { origen, largo };
+  };
+  const { origen: izq, largo: fw } = eje(margen.izquierda, ancho - margen.derecha);
+  const { origen: sup, largo: fh } = eje(margen.arriba, alto - margen.abajo);
   const tumbado = fw >= 272 && (fw >= fh * 1.24 || fh < 232);
   const cabe = (grande: boolean): number => {
     const r = rotulo(grande);
@@ -165,8 +173,8 @@ export function encuadra(ancho: number, alto: number, margen = { arriba: 0, dere
   const borde = (total: number, pide: number, tope: number): number => entre(Math.floor((total - pide) / 2), 8, tope);
   const w = rejilla(fw - 2 * borde(fw, necesita[0]!, tumbado ? 16 : 24));
   const h = rejilla(fh - 2 * borde(fh, necesita[1]!, tumbado ? 24 : 16));
-  const x = margen.izquierda + Math.floor((fw - w) / 2);
-  const y = margen.arriba + Math.floor((fh - h) / 2);
+  const x = izq + rejilla((fw - w) / 2 + 4);
+  const y = sup + rejilla((fh - h) / 2 + 4);
   if (tumbado) {
     const hueco = w - lado;
     const sobra = h - r.alto - 16;
@@ -186,12 +194,15 @@ export function encuadra(ancho: number, alto: number, margen = { arriba: 0, dere
 
 // ------------------------------------------------------------------ el cuadro, que se mueve
 
-/** Los ojos de la ilustración, en partes de su lado: dónde están, cuánto miden y de qué color es el párpado. */
-const PARPADOS = [
-  { x: 0.2536, y: 0.252, rx: 0.089, ry: 0.088, color: AMARILLO + BRILLO, cada: 5300, en: 0 },
-  { x: 0.4067, y: 0.2903, rx: 0.051, ry: 0.064, color: AMARILLO + BRILLO, cada: 5300, en: 0 },
-  { x: 0.4195, y: 0.798, rx: 0.029, ry: 0.032, color: BLANCO + BRILLO, cada: 4100, en: 1700 },
-  { x: 0.516, y: 0.8055, rx: 0.042, ry: 0.053, color: BLANCO + BRILLO, cada: 4100, en: 1700 },
+/**
+ * Los ojos de la ilustración, en partes de su lado: dónde están, cuánto miden y de qué color es el párpado, que
+ * es un pelo más grande que el ojo para taparlo entero.
+ */
+export const PARPADOS = [
+  { x: 0.2536, y: 0.252, rx: 0.097, ry: 0.096, color: AMARILLO + BRILLO, cada: 5300, en: 0 },
+  { x: 0.4067, y: 0.2903, rx: 0.053, ry: 0.067, color: AMARILLO + BRILLO, cada: 5300, en: 0 },
+  { x: 0.546, y: 0.798, rx: 0.034, ry: 0.039, color: BLANCO + BRILLO, cada: 4100, en: 1700 },
+  { x: 0.455, y: 0.8055, rx: 0.046, ry: 0.058, color: BLANCO + BRILLO, cada: 4100, en: 1700 },
 ];
 
 function pintaReflejo(l: Lienzo, e: Encuadre, color: number, t: number): void {
@@ -212,7 +223,7 @@ function pintaReflejo(l: Lienzo, e: Encuadre, color: number, t: number): void {
       if (!c) continue;
       // Las estrellas del dibujo tililan.
       if (c === BLANCO + BRILLO && j < lado * 0.26 && i < lado * 0.58 && suerte((i >> 3) + 50, (j >> 3) + Math.floor(t / 260)) < 0.08) continue;
-      const flota = j > agua && (c === 13 || (c === BLANCO + BRILLO && i > lado * 0.34 && i < lado * 0.8));
+      const flota = j > agua && (c === 13 || ((c === BLANCO + BRILLO || c === ROJO + BRILLO) && i > lado * 0.24 && i < lado * 0.66));
       const ii = flota ? i + mece : i;
       // Solo si no se mete en un bloque que tiene otra tinta.
       if (ii < 0 || ii >= lado || tinta(ii, j) !== c) continue;
@@ -226,7 +237,9 @@ function pintaReflejo(l: Lienzo, e: Encuadre, color: number, t: number): void {
     if (k > 150 && !(k > 290 && k < 400)) continue;
     const [cx, cy, rx, ry] = [o.x * lado, o.y * lado, o.rx * lado, o.ry * lado];
     for (let j = Math.floor(cy - ry); j <= cy + ry; j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) {
-      if (((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cy) / ry) ** 2 > 1 || tinta(i, j) !== o.color) continue;
+      if (((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cy) / ry) ** 2 > 1) continue;
+      // Los bloques que caen enteros dentro del ojo no tienen tinta: esos también se pueden pintar.
+      if (tinta(i, j) && tinta(i, j) !== o.color) continue;
       const curva = cy + (1 - ((i - cx) / rx) ** 2) * ry * 0.3;
       l.punto(x0 + i, y0 + j, Math.abs(j - curva) < Math.max(0.8, lado / 120) ? NEGRO : o.color === AMARILLO + BRILLO ? color : o.color);
     }
