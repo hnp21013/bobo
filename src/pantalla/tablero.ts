@@ -1,7 +1,7 @@
 // Dibuja un tablero en un lienzo: suelo, cosas, palabras y los marcos de las frases que valen.
 
 import { MUERTO, type Motor, type Regla } from '../juego/motor.ts';
-import { COSA, PROP, esPalabra, esPropiedad, palabraProp, propConcordada, textoDe, TXT_PROP } from '../juego/palabras.ts';
+import { COSA, PROP, esPalabra, palabraProp, textoDe } from '../juego/palabras.ts';
 import type { Tema } from '../juego/temas.ts';
 import { AMARILLO, AZUL, BLANCO, BRILLO, ROJO, VERDE } from './colores.ts';
 import { COSA_DIBUJO, LADO, colorDe, ficha } from './fichas.ts';
@@ -57,22 +57,9 @@ function pintaSuelo(l: Lienzo, ancho: number, alto: number, tema: Tema, ox: numb
   }
 }
 
-/** Qué se lee en cada palabra según las frases en las que está: ES o ERES, DURO o DURA. */
-function lecturas(reglas: readonly Regla[]): Map<number, string> {
-  const textos = new Map<number, string>();
-  for (const r of reglas) {
-    if (!esPropiedad(r.objeto)) continue;
-    const p = r.objeto - TXT_PROP;
-    textos.set(r.celdas[r.celdas.length - 1]!, propConcordada(p, r.sujeto));
-    // El ES va siempre justo antes de lo que afirma, salvo en las frases largas con Y.
-    if (p === PROP.TU && r.celdas.length === 3) textos.set(r.celdas[1]!, 'ERES');
-  }
-  return textos;
-}
-
 /**
- * Los lados azules separan cada palabra de la de al lado: si no, donde pone "BOBO ERES TÚ" se lee
- * "BOER TÚ". Las rayas de arriba y abajo solo se encienden en las frases que valen.
+ * Los lados azules separan cada palabra de la de al lado: si no, donde pone "BOBO ES TÚ" se lee
+ * "BOES TÚ". Las rayas de arriba y abajo solo se encienden en las frases que valen.
  */
 function pintaCaja(l: Lienzo, x: number, y: number, encendida: number | null): void {
   l.caja(x, y, 1, LADO, AZUL + BRILLO);
@@ -92,7 +79,6 @@ export function pintaTablero(l: Lienzo, v: Vista, tema: Tema, ox: number, oy: nu
   pintaSuelo(l, v.ancho, v.alto, tema, ox, oy);
 
   const activas = new Set(v.reglas.flatMap((r) => r.celdas));
-  const textos = lecturas(v.reglas);
   const tus = new Set(v.reglas.filter((r) => r.objeto === palabraProp(PROP.TU)).map((r) => r.sujeto));
   const capa = (t: number) => (tus.has(t) ? 3 : esPalabra(t) ? 2 : CAPA_BAJA.has(t) ? 0 : 1);
 
@@ -116,7 +102,7 @@ export function pintaTablero(l: Lienzo, v: Vista, tema: Tema, ox: number, oy: nu
     let dibujo: Dibujo;
     let espejo = false;
     if (esPalabra(t)) {
-      dibujo = ficha(textos.get(c) ?? textoDe(t), t, colorDe(t, bobo), activas.has(c));
+      dibujo = ficha(textoDe(t), t, colorDe(t, bobo), activas.has(c));
     } else {
       const fotos = COSA_DIBUJO[t]!;
       const cual = tus.has(t) && !SE_MUEVE_SOLA.has(t) ? fotoTu : SE_MUEVE_SOLA.has(t) ? foto : 0;

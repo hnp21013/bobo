@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COSAS, PROPIEDADES, TXT_ES, TXT_PROP, TXT_Y, palabraDe, propConcordada } from '../src/juego/palabras.ts';
+import { COSAS, PROPIEDADES, TXT_ES, TXT_PROP, TXT_Y, palabraDe } from '../src/juego/palabras.ts';
 import { NADA } from '../src/pantalla/colores.ts';
 import { DIBUJOS, ICONOS } from '../src/pantalla/dibujos.ts';
 import { ficha } from '../src/pantalla/fichas.ts';
@@ -33,8 +33,8 @@ test('cada bloque de 8 × 8 usa como mucho dos colores, como en el Spectrum', ()
 test('ninguna palabra se sale de su ficha ni se queda sin alguna letra', () => {
   const palabras: [string, number][] = [
     ...COSAS.map((c, i) => [c.nombre, palabraDe(i)] as [string, number]),
-    ...PROPIEDADES.flatMap((_, p) => [propConcordada(p, 0), propConcordada(p, 6)].map((t) => [t, TXT_PROP + p] as [string, number])),
-    ['ES', TXT_ES], ['ERES', TXT_ES], ['Y', TXT_Y],
+    ...PROPIEDADES.map(({ nombre }, p) => [nombre, TXT_PROP + p] as [string, number]),
+    ['ES', TXT_ES], ['Y', TXT_Y],
   ];
   for (const [texto, tipo] of palabras) {
     const d = ficha(texto, tipo, 7, true);

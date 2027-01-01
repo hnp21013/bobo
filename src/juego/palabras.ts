@@ -20,18 +20,16 @@ export interface Cosa {
   /** Tal y como se escribe en la ficha, con sus tildes. */
   nombre: string;
   articulo: 'EL' | 'LA';
-  /** Género para concordar: "el agua es dura" lleva EL, pero es femenina. */
-  genero: 'm' | 'f';
 }
 
-const el = (nombre: string): Cosa => ({ nombre, articulo: 'EL', genero: 'm' });
-const la = (nombre: string): Cosa => ({ nombre, articulo: 'LA', genero: 'f' });
+const el = (nombre: string): Cosa => ({ nombre, articulo: 'EL' });
+const la = (nombre: string): Cosa => ({ nombre, articulo: 'LA' });
 
 export const COSAS: readonly Cosa[] = [
   el('BOBO'), el('PATO'), la('RANA'), el('ROBOT'),
   el('MURO'), el('SETO'), la('VALLA'), el('ÁRBOL'), el('CACTUS'),
   la('ROCA'), la('CAJA'), el('BARRIL'), la('BOLA'),
-  { nombre: 'AGUA', articulo: 'EL', genero: 'f' }, el('HOYO'), la('LAVA'),
+  el('AGUA'), el('HOYO'), la('LAVA'),
   el('FUEGO'), el('PINCHO'), la('ARAÑA'), la('SETA'),
   la('BANDERA'), la('COPA'), la('GEMA'), la('TARTA'), la('LUNA'),
   la('LLAVE'), la('PUERTA'), la('FLOR'), el('HIELO'),
@@ -44,8 +42,6 @@ export const PROP = {
 
 export interface Propiedad {
   nombre: string;
-  /** Forma femenina, si cambia: DURO / DURA. */
-  femenino?: string;
   /** Explicación corta para los niños. */
   explica: string;
 }
@@ -53,10 +49,10 @@ export interface Propiedad {
 export const PROPIEDADES: readonly Propiedad[] = [
   { nombre: 'TÚ', explica: 'LO QUE MUEVES TÚ.' },
   { nombre: 'META', explica: 'TÓCALA Y GANAS.' },
-  { nombre: 'DURO', femenino: 'DURA', explica: 'NO SE PUEDE PASAR.' },
+  { nombre: 'DURO', explica: 'NO SE PUEDE PASAR.' },
   { nombre: 'EMPUJA', explica: 'SE PUEDE EMPUJAR.' },
   { nombre: 'HUNDE', explica: 'SE TRAGA LO QUE CAE DENTRO, Y DESAPARECEN LOS DOS.' },
-  { nombre: 'MALO', femenino: 'MALA', explica: 'SI LO TOCAS, DESAPARECES.' },
+  { nombre: 'MALO', explica: 'SI LO TOCAS, DESAPARECES.' },
   { nombre: 'ABRE', explica: 'SE EMPUJA Y ABRE LO QUE CIERRA. LUEGO SE GASTA.' },
   { nombre: 'CIERRA', explica: 'NO DEJA PASAR HASTA QUE LO ABRES.' },
 ];
@@ -76,7 +72,7 @@ export const palabraDe = (cosa: number): number => TXT_NOMBRE + cosa;
 /** La palabra de una propiedad. */
 export const palabraProp = (prop: number): number => TXT_PROP + prop;
 
-/** Texto de una ficha, sin concordar. */
+/** Lo que pone en una ficha. Siempre lo mismo, sea cual sea la frase: ES, DURO y MALO no concuerdan con nadie. */
 export function textoDe(tipo: number): string {
   if (tipo === TXT_ES) return 'ES';
   if (tipo === TXT_Y) return 'Y';
@@ -85,22 +81,8 @@ export function textoDe(tipo: number): string {
   return COSAS[tipo]!.nombre;
 }
 
-/** La propiedad concordada con su sujeto: la puerta es DURA, el muro es DURO. */
-export function propConcordada(prop: number, cosa: number): string {
-  const p = PROPIEDADES[prop]!;
-  return COSAS[cosa]!.genero === 'f' && p.femenino ? p.femenino : p.nombre;
-}
-
-/** Una regla escrita como se dice: "LA PUERTA ES DURA", "BOBO ERES TÚ", "LA ROCA ES BANDERA". */
-export function fraseDe(cosa: number, objeto: number): string {
-  const c = COSAS[cosa]!;
-  const sujeto = cosa === COSA.BOBO ? c.nombre : `${c.articulo} ${c.nombre}`;
-  if (esPropiedad(objeto)) {
-    const p = objeto - TXT_PROP;
-    return `${sujeto} ${p === PROP.TU ? 'ERES' : 'ES'} ${propConcordada(p, cosa)}`;
-  }
-  return `${sujeto} ES ${textoDe(objeto)}`;
-}
+/** Una regla tal y como está escrita en el tablero: "BOBO ES TÚ", "PUERTA ES DURO", "ROCA ES BANDERA". */
+export const fraseDe = (cosa: number, objeto: number): string => `${COSAS[cosa]!.nombre} ES ${textoDe(objeto)}`;
 
 const porTexto = new Map<string, number>();
 COSAS.forEach((c, i) => {

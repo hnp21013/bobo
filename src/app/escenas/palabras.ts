@@ -17,13 +17,13 @@ interface Pagina {
   demo: number | string;
 }
 
-const PAGINA_Y: Pagina = { titulo: 'Y', texto: 'SIRVE PARA DECIR DOS COSAS A LA VEZ: EL PATO Y LA ROCA SON TÚ.', demo: TXT_Y };
+const PAGINA_Y: Pagina = { titulo: 'Y', texto: 'SIRVE PARA DECIR DOS COSAS A LA VEZ: PATO Y ROCA ES TÚ.', demo: TXT_Y };
 
 /** La explicación de una propiedad, o la de la Y. */
 export const paginaDe = (p: number): Pagina => {
   if (p === TXT_Y) return PAGINA_Y;
-  const { nombre, femenino, explica } = PROPIEDADES[p]!;
-  return { titulo: femenino ? `${nombre} / ${femenino}` : nombre, texto: explica, prop: p, demo: p };
+  const { nombre, explica } = PROPIEDADES[p]!;
+  return { titulo: nombre, texto: explica, prop: p, demo: p };
 };
 
 const PAGINAS: readonly Pagina[] = [
@@ -31,7 +31,7 @@ const PAGINAS: readonly Pagina[] = [
   ...[PROP.TU, PROP.META, PROP.DURO, PROP.EMPUJA, PROP.HUNDE, PROP.MALO, PROP.ABRE, PROP.CIERRA].map(paginaDe),
   PAGINA_Y,
   { titulo: 'LAS PALABRAS PESAN', texto: 'LAS PALABRAS TAMBIÉN SON COSAS: TAPAN EL PASO, SE EMPUJAN UNAS A OTRAS... Y SE HUNDEN.', demo: 'hundir' },
-  { titulo: '¡MAGIA!', texto: 'SI UNA COSA ES OTRA COSA, SE TRANSFORMA: LA ROCA ES BANDERA.', demo: 'magia' },
+  { titulo: '¡MAGIA!', texto: 'SI UNA COSA ES OTRA COSA, SE TRANSFORMA: ROCA ES BANDERA.', demo: 'magia' },
 ];
 
 /** Dibuja la explicación de una palabra en ese rectángulo. */

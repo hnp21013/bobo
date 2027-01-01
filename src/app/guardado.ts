@@ -27,7 +27,16 @@ export interface Datos {
   /** Mostrar las teclas en pantalla (deslizar el dedo funciona siempre). */
   teclas: boolean;
   /** Partida a medias, para seguir donde se dejó. */
-  partida: { jugador: number; modo: number; numero: number; rastro: string } | null;
+  partida: PartidaAMedias | null;
+}
+
+export interface PartidaAMedias {
+  jugador: number;
+  modo: number;
+  numero: number;
+  rastro: string;
+  /** De qué tablero es (ver `marcaDe`). Las guardadas antes de la versión 2.1 no lo dicen. */
+  marca?: number;
 }
 
 export const COLORES_BOBO = [14, 13, 11, 12, 15, 10] as const;
@@ -83,6 +92,13 @@ export function guarda(): void {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(datos));
   } catch { /* se jugará sin recordar nada */ }
+}
+
+/** Lo que ya se había jugado de este nivel, o nada si la partida a medias es de otro o si el tablero ha cambiado. */
+export function rastroDe(p: PartidaAMedias | null, quien: number, modo: number, numero: number, marca: number): string {
+  if (!p || p.jugador !== quien || p.modo !== modo || p.numero !== numero) return '';
+  // La escuela es la de siempre.
+  return p.marca === marca || (p.marca === undefined && String(modo) === ESCUELA) ? p.rastro : '';
 }
 
 export const jugador = (): Jugador => datos.jugadores[datos.actual]!;

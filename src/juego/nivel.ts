@@ -21,6 +21,9 @@ export function estadoInicial(nivel: Nivel): Uint8Array {
   return Uint8Array.from([...nivel.tipo, ...nivel.pos]);
 }
 
+/** Un número que cambia si cambia el tablero. Dice si una partida a medias sigue siendo de este nivel. */
+export const marcaDe = (nivel: Nivel): number => [...nivel.tipo, ...nivel.pos].reduce((h, v) => (Math.imul(h, 31) + v) | 0, nivel.ancho);
+
 export function motorDe(nivel: Nivel): Motor {
   const m = new Motor(nivel.ancho, nivel.alto, nivel.tipo.length);
   m.carga(estadoInicial(nivel));

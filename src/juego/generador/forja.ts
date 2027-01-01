@@ -41,6 +41,12 @@ export class Juez {
     return this.estudioso.resolutor.resuelve(b.ancho, b.alto, estadoDe(b)).pasos.length;
   }
 
+  /** ¿Se recorre entero mirando como mucho esos tableros? */
+  cabe(b: Boceto, max: number): boolean {
+    const e = esencia(b.ancho, b.alto, estadoDe(b));
+    return this.estudioso.resolutor.ex.explora(e.motor, e.estado, max);
+  }
+
   /** Null si no vale: no se puede ganar, se gana solo, es demasiado grande... */
   mira(b: Boceto, max?: number): Ficha | null {
     if (asienta(b) !== b) return null;
@@ -107,9 +113,10 @@ export function huellaDe(b: Boceto, ficha: Ficha): Huella {
 
 /**
  * Quita de un tablero todo lo que sobra: cada pieza, y cada fila o columna, que se pueda quitar sin que
- * el nivel pierda ninguna idea ni se vuelva más fácil.
+ * el nivel pierda ninguna idea ni se vuelva más fácil. Sin `aFondo` respeta los muros y el tamaño, que en un
+ * nivel ya ordenado están puestos a propósito.
  */
-export function pule(juez: Juez, original: Boceto, ficha: Ficha): { b: Boceto; ficha: Ficha } {
+export function pule(juez: Juez, original: Boceto, ficha: Ficha, aFondo = true): { b: Boceto; ficha: Ficha } {
   let b = original;
   const familia = familiaDe(ficha);
   // Siempre se compara con el original: comparando con el último, se iría ablandando poco a poco.
@@ -121,13 +128,13 @@ export function pule(juez: Juez, original: Boceto, ficha: Ficha): { b: Boceto; f
   };
   for (let cambia = true; cambia;) {
     cambia = false;
-    for (const c of casillasCon(b, (t) => t !== NADA && t !== COSA.BOBO)) {
+    for (const c of casillasCon(b, (t) => t !== NADA && t !== COSA.BOBO && (aFondo || (t !== COSA.MURO && t !== COSA.VALLA)))) {
       const otro = copia(b);
       otro.casilla[c] = NADA;
       if (prueba(otro)) cambia = true;
     }
     // Filas y, girando el tablero, columnas.
-    for (let vez = 0; vez < 2; vez++) {
+    for (let vez = 0; aFondo && vez < 2; vez++) {
       for (let y = b.alto - 1; y >= 0 && b.alto > 4; y--) {
         let lisa = true;
         for (let x = 0; x < b.ancho; x++) { const t = b.casilla[y * b.ancho + x]!; if (t !== NADA && t !== COSA.MURO) lisa = false; }

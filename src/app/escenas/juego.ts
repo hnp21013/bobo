@@ -6,7 +6,7 @@ import { DIFICULTADES } from '../../juego/generador/generador.ts';
 import {
   MUERTO, S_ABIERTO, S_EMPUJON, S_HUNDIDO, S_MUERTE, S_TRANSFORMA, type Dir, type Regla,
 } from '../../juego/motor.ts';
-import type { Nivel } from '../../juego/nivel.ts';
+import { marcaDe, type Nivel } from '../../juego/nivel.ts';
 import { PROP, TXT_PROP, TXT_Y, esPalabra, palabraProp } from '../../juego/palabras.ts';
 import { Partida, type Cambio } from '../../juego/partida.ts';
 import { Consejero, type Consejo, type Pista } from '../../juego/pista.ts';
@@ -18,7 +18,7 @@ import { LADO, colorDe } from '../../pantalla/fichas.ts';
 import { anchoFina, renglones, type Lienzo } from '../../pantalla/lienzo.ts';
 import { enciende, pintaTablero, vistaDe, type Vista } from '../../pantalla/tablero.ts';
 import { ESCUELA } from '../fabrica.ts';
-import { apuntaVictoria, datos, guarda, jugador, siguiente as siguienteDe } from '../guardado.ts';
+import { apuntaVictoria, datos, guarda, jugador, rastroDe, siguiente as siguienteDe } from '../guardado.ts';
 import { ARCOIRIS, icono } from '../interfaz.ts';
 import type { Hueco } from '../pantalla.ts';
 import { flash, type App, type Escena } from './base.ts';
@@ -109,9 +109,9 @@ export class Juego implements Escena {
     this.partida = new Partida(nivel);
     this.consejero = new Consejero(nivel);
     if (this.modo === ESCUELA) this.ayuda = leccion(this.numero).ayuda;
-    const p = datos.partida;
-    if (p && p.jugador === datos.actual && p.modo === this.modo && p.numero === this.numero) {
-      this.partida.repite(p.rastro);
+    const rastro = rastroDe(datos.partida, datos.actual, this.modo, this.numero, marcaDe(nivel));
+    if (rastro) {
+      this.partida.repite(rastro);
       if (this.partida.ganada) this.partida.reinicia();
     }
     this.entrada = Math.max(performance.now(), this.llegada + DURA_CARGA);
@@ -280,7 +280,7 @@ export class Juego implements Escena {
 
   private recuerda(): void {
     const { rastro } = this.partida;
-    datos.partida = rastro ? { jugador: datos.actual, modo: this.modo, numero: this.numero, rastro } : null;
+    datos.partida = rastro ? { jugador: datos.actual, modo: this.modo, numero: this.numero, rastro, marca: marcaDe(this.nivel!) } : null;
     guarda();
   }
 

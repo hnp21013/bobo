@@ -24,7 +24,6 @@ const limpia = (l: Lienzo) => l.px.forEach((c, i) => { if (c === NADA) l.px[i] =
   const y = Math.ceil(COSAS.length / COL) * 40 + 6;
   PROPIEDADES.forEach((p, i) => l.dibuja(ficha(p.nombre, TXT_PROP + i, colorDe(TXT_PROP + i, 14), true), i * 20 + 4, y));
   l.dibuja(ficha('ES', TXT_ES, 7, true), 8 * 20 + 4, y);
-  l.dibuja(ficha('ERES', TXT_ES, 7, true), 9 * 20 + 4, y);
   limpia(l);
   guardaPng(l, `${carpeta}/lamina-cosas.png`, 5);
 }

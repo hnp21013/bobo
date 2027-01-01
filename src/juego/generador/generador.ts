@@ -14,6 +14,7 @@ import { BANCO } from './banco.ts';
 import { NADA, copia, gira, type Boceto } from './boceto.ts';
 import { Juez, MAX_TABLEROS, huellaDe, pule } from './forja.ts';
 import { escribeIdeas, escribeTablero, leeIdeas, leeTablero, type Clave } from './formato.ts';
+import { desorden, ordena } from './orden.ts';
 import { TALLERES, retoca, type Taller } from './talleres.ts';
 import { consejo, titulosPara } from './titulos.ts';
 
@@ -37,6 +38,15 @@ export const DIFICULTADES: readonly Dificultad[] = [
   { id: 'genio', nombre: 'GENIO', lema: 'PARA MENTES RETORCIDAS', desde: 36, hasta: 50 },
   { id: 'diabolico', nombre: 'DIABÓLICO', lema: '¿SEGURO QUE SE PUEDE?', desde: 46, hasta: 68 },
 ];
+
+/**
+ * La dureza que le toca al nivel `n` de una dificultad, contando desde 1. La cuesta sube deprisa al principio y
+ * luego más tendida. Después de cada cinco hay un respiro (el 6, el 11, el 16...), y el último es el más difícil.
+ */
+export function cuesta({ desde, hasta }: Dificultad, n: number, cuantos: number): number {
+  const x = (n - 1) / Math.max(1, cuantos - 1);
+  return desde + (hasta - desde) * (0.6 * x + 0.4 * Math.sqrt(x) - (n > 1 && n % 5 === 1 ? 0.22 : 0));
+}
 
 /** Los decorados van rotando, y cada dificultad empieza por uno distinto. */
 const temaPara = (dif: number, numero: number): Tema =>
@@ -89,6 +99,11 @@ const RETOQUES = 220;
 const BASTAN = 24;
 const DISTINTO = 6;
 const PRESUPUESTO = 260000;
+/** Tableros que puede tener, como mucho, el nivel del que se parte. */
+const LIGERA = 3000;
+/** Lo que se puede desordenar por el camino, y cuánto se repasa al final. */
+const SE_CONSIENTE = 4;
+const REPASO = 80;
 
 /** Un taller que trabaja con lo que ya hay en el tablero y alguna cosa más. */
 function tallerPara(b: Boceto, az: Azar): Taller {
@@ -116,13 +131,18 @@ export interface Invento {
 
 /** Inventa un nivel nuevo, tan retorcido como los del final de su dificultad. */
 export function inventa(dif: number, numero: number): Invento {
+  juez ??= new Juez(MAX_TABLEROS);
   const az = new Azar(dif, numero, 2027);
   const suyos = BANCO[dif]!;
   // La madre, de la mitad más dura; así no se repiten hasta pasados muchos niveles.
   const mitad = Math.floor(suyos.length / 2);
+  const madre = (k: number): string => suyos[mitad + ((k * 7919) % (suyos.length - mitad))]!;
   let mejor: Invento | null = null;
-  for (let vez = 0; vez < 4; vez++) {
-    const v = desciende(az, suyos[mitad + (((numero + 17 * vez) * 7919) % (suyos.length - mitad))]!, az.uno(suyos));
+  let k = numero;
+  for (let vez = 0; vez < 4; vez++, k += 17) {
+    // Las que tienen miles de tableros posibles se saltan: con ellas no daría tiempo a cambiar nada.
+    for (let i = 0; i < 12 && !juez.cabe(leeTablero(madre(k).split(' ')[0]!), LIGERA); i++) k += 17;
+    const v = desciende(az, madre(k), az.uno(suyos));
     // Al pulirlo puede haberse quedado otra vez como su madre, o como otro del banco: entonces no es nuevo.
     if (yaEsta(v.b)) v.cambios = 0;
     if (!mejor || v.cambios > mejor.cambios) mejor = v;
@@ -151,16 +171,20 @@ function desciende(az: Azar, linea: string, otraLinea: string): Invento {
   const taller = tallerPara(madre, az);
   const otra = leeTablero(otraLinea.split(' ')[0]!);
   const antes = juez.gastado;
+  // Cada retoque puede desordenar un poco; mucho, no.
+  const limite = desorden(madre, original) + SE_CONSIENTE;
   for (let i = 0; i < RETOQUES && cambios < BASTAN && juez.gastado - antes < PRESUPUESTO; i++) {
     const c = retoca(az, taller, b, huella, otra);
     const f = juez.mira(c, Math.min(MAX_TABLEROS, 500 + 2 * original.nodos));
     if (!f || f.ruido > 2 || f.parpadea || f.ingenio < 0.85 * original.ingenio || f.dureza < 0.92 * original.dureza || f.dureza > 1.3 * original.dureza) continue;
+    if (desorden(c, f) > limite) continue;
     b = c;
     ficha = f;
     huella = huellaDe(b, f);
     cambios++;
   }
-  ({ b, ficha } = pule(juez, b, ficha));
+  ({ b, ficha } = pule(juez, b, ficha, false));
+  ({ b, ficha } = ordena(juez, az, b, ficha, { intentos: REPASO, menos: 0.92 * original.dureza, mas: 1.3 * original.dureza, presupuesto: PRESUPUESTO / 3 }));
   return { b, claves: leeIdeas(escribeIdeas(ficha.ideas)), pasos: juez.pasos(b), dureza: ficha.dureza, cambios };
 }
 
@@ -177,7 +201,8 @@ function prepara(dif: number, numero: number): SinTitulo {
     claves = leeIdeas(ideas.join(' '));
     pasos = Number(cuantos);
   } else ({ b, claves, pasos } = inventa(dif, numero));
-  if (az.porciento(50)) b = gira(b);
+  // Los escogidos ya están puestos como mejor se leen; los inventados, unos tumbados y otros de pie.
+  if (az.porciento(50) && !guardado) b = gira(b);
   return viste(copia(b), claves, pasos, tema, az, dif);
 }
 

@@ -75,11 +75,11 @@ test('los títulos y las pistas están bien dichos', () => {
   const que = (que: 'formar' | 'romper', sujeto: string, objeto: string) => ({ que, sujeto: tipoDe(sujeto), objeto: tipoDe(objeto) });
   const todos = (k: ReturnType<typeof que>, soyBobo = true) => titulosPara([k], soyBobo, true);
   assert.equal(consejo(que('formar', 'agua', 'TÚ'), true), '¿Y SI TÚ FUERAS EL AGUA?');
-  assert.equal(consejo(que('romper', 'puerta', 'DURO'), true), 'HAY UNA REGLA QUE ESTORBA: LA PUERTA ES DURA.');
-  assert.equal(consejo(que('romper', 'agua', 'HUNDE'), true), 'HAY UNA REGLA QUE ESTORBA: EL AGUA HUNDE.');
-  assert.equal(consejo(que('romper', 'roca', 'META'), true), 'AUNQUE TE GUSTE, HAY QUE ROMPER ESTA REGLA: LA ROCA ES META.');
+  assert.equal(consejo(que('romper', 'puerta', 'DURO'), true), 'HAY UNA REGLA QUE ESTORBA: PUERTA ES DURO.');
+  assert.equal(consejo(que('romper', 'agua', 'HUNDE'), true), 'HAY UNA REGLA QUE ESTORBA: AGUA ES HUNDE.');
+  assert.equal(consejo(que('romper', 'roca', 'META'), true), 'AUNQUE TE GUSTE, HAY QUE ROMPER ESTA REGLA: ROCA ES META.');
   assert.ok(todos(que('romper', 'agua', 'HUNDE')).includes('¿DE VERDAD HUNDE?'));
-  assert.ok(todos(que('romper', 'llave', 'MALO')).includes('¿DE VERDAD ES MALA?'));
+  assert.ok(todos(que('romper', 'llave', 'MALO')).includes('¿DE VERDAD ES MALO?'));
   assert.ok(todos(que('romper', 'bobo', 'EMPUJA')).includes('NO EMPUJES A BOBO'));
   // Si estás siendo otra cosa, que Bobo sea la meta no significa que lo seas tú.
   assert.match(consejo(que('formar', 'bobo', 'META'), true), /HASTA TÚ/);
@@ -88,7 +88,7 @@ test('los títulos y las pistas están bien dichos', () => {
 });
 
 test('de NORMAL en adelante, el título no destripa el nivel', () => {
-  const nombres = [...COSAS.map((c) => c.nombre), ...PROPIEDADES.flatMap((p) => [p.nombre, p.femenino ?? p.nombre])];
+  const nombres = [...COSAS.map((c) => c.nombre), ...PROPIEDADES.map((p) => p.nombre)];
   const claves: Clave[] = [{ que: 'palabra al agua' }, { que: 'ida y vuelta' }, { que: 'sacrificio' }, { que: 'varios' }];
   for (const que of ['formar', 'romper'] as const) {
     for (const s of COSAS.keys()) {

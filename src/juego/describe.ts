@@ -3,7 +3,7 @@
 import type { Regla } from './motor.ts';
 import {
   COSAS, PROP, PROPIEDADES, TXT_ES, TXT_NOMBRE, TXT_PROP, TXT_Y, esNombre, esPalabra, esPropiedad, fraseDe,
-  propConcordada, textoDe,
+  textoDe,
 } from './palabras.ts';
 
 /** Una regla en una frase, con lo que significa. */
@@ -31,8 +31,7 @@ export function describe(tipos: readonly number[], reglas: readonly Regla[]): st
   const c = COSAS[cosa]!;
   if (!suyas.length) return `${c.articulo} ${c.nombre} NO HACE NADA... POR AHORA.`;
   if (suyas.length === 1) return explica(suyas[0]!);
-  const partes = suyas.map((r) => (esPropiedad(r.objeto) ? propConcordada(r.objeto - TXT_PROP, cosa) : textoDe(r.objeto)));
+  const partes = suyas.map((r) => textoDe(r.objeto));
   const ultimo = partes.pop()!;
-  const eres = suyas.some((r) => r.objeto === TXT_PROP + PROP.TU);
-  return `${cosa === 0 ? '' : `${c.articulo} `}${c.nombre} ${eres ? 'ERES' : 'ES'} ${partes.join(', ')} Y ${ultimo}.`;
+  return `${c.nombre} ES ${partes.join(', ')} Y ${ultimo}.`;
 }
