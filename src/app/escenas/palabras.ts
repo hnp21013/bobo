@@ -4,6 +4,7 @@ import { PROP, PROPIEDADES, TXT_Y, palabraProp } from '../../juego/palabras.ts';
 import { AMARILLO, BLANCO, BRILLO, CIAN, NEGRO, VERDE } from '../../pantalla/colores.ts';
 import { colorDe, ficha } from '../../pantalla/fichas.ts';
 import { renglones, type Lienzo } from '../../pantalla/lienzo.ts';
+import { PROFESOR } from '../../pantalla/retratos.ts';
 import { jugador } from '../guardado.ts';
 import { icono } from '../interfaz.ts';
 import type { App, Escena } from './base.ts';
@@ -42,11 +43,13 @@ export function pintaPagina(l: Lienzo, pag: Pagina, demo: Demo, t: number, x: nu
   const texto = renglones(pag.texto, letras);
   const conFicha = pag.prop !== undefined && h > 150;
   const resto = (conFicha ? 40 : 0) + 34 + texto.length * 11;
-  const zoom = Math.max(1, Math.min(3, Math.floor((w - 16) / 96), Math.floor((h - resto) / 32)));
+  const zoom = Math.max(1, Math.min(3, Math.floor((w - 10) / 96), Math.floor((h - resto) / 32)));
   const total = resto + 32 * zoom;
   let yy = Math.round(y + Math.max(4, (h - total) / 2));
   if (conFicha) {
     l.dibujaGrande(ficha(PROPIEDADES[pag.prop!]!.nombre, palabraProp(pag.prop!), colorDe(palabraProp(pag.prop!), bobo), true), Math.round(cx - 16), yy, 2);
+    // El profesor, a un lado, mirando la palabra que toca.
+    if (w >= 150) l.dibuja(PROFESOR[t % 4200 < 700 ? 1 : 0]!, Math.round(cx - 62), yy - 1, { bobo });
     yy += 40;
   }
   l.centrado(pag.titulo, cx, yy, CIAN + BRILLO);
@@ -60,6 +63,7 @@ export function pintaPagina(l: Lienzo, pag: Pagina, demo: Demo, t: number, x: nu
 }
 
 export class Palabras implements Escena {
+  readonly hondura = 5;
   private readonly app: App;
   private readonly vuelve: () => Escena;
   private i = 0;

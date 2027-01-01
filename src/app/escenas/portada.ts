@@ -1,14 +1,14 @@
 // La portada, que hace como que carga de una cinta.
 
-import { AMARILLO, AZUL, BRILLO, CIAN, NEGRO, ROJO } from '../../pantalla/colores.ts';
-import { portada } from '../../pantalla/portada.ts';
+import { AMARILLO, AZUL, BRILLO, CIAN, ROJO } from '../../pantalla/colores.ts';
+import { encuadra, portada } from '../../pantalla/portada.ts';
 import type { Lienzo } from '../../pantalla/lienzo.ts';
 import { datos } from '../guardado.ts';
 import { flash, type App, type Escena } from './base.ts';
 import { Editor, Jugadores } from './jugadores.ts';
 import { Menu } from './menu.ts';
 
-const CARGA = 1100;
+const CARGA = 1700;
 
 /** Rayas del borde al cargar: rojas y cian con el tono guía, azules y amarillas con los datos. */
 export function rayas(l: Lienzo, x: number, y: number, w: number, h: number, t: number, datosYa: boolean): void {
@@ -25,6 +25,12 @@ export function rayas(l: Lienzo, x: number, y: number, w: number, h: number, t: 
   }
 }
 
+/** Franjas de colores que corren por el borde: así sonaban y así se veían los juegos de verdad. */
+export function franjas(l: Lienzo, x: number, y: number, w: number, h: number, t: number, colores: readonly number[], alto: number): void {
+  const corre = Math.floor(t / 7);
+  for (let j = 0; j < h; j++) l.caja(x, y + j, w, 1, colores[Math.floor((j + corre) / alto) % colores.length]!);
+}
+
 /** En el navegador de un móvil, quita la barra de direcciones. Instalado ya no hace falta. */
 function pantallaCompleta(): void {
   if (!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
@@ -34,6 +40,7 @@ function pantallaCompleta(): void {
 }
 
 export class Portada implements Escena {
+  readonly hondura = 0;
   private readonly app: App;
   private cargando = -1;
   private hecho = false;
@@ -70,16 +77,9 @@ export class Portada implements Escena {
     const pasado = this.cargando >= 0 ? t - this.cargando : -1;
     if (pasado > CARGA) this.sigue();
 
-    if (pasado >= 0) rayas(l, 0, 0, w, h, t, pasado > CARGA / 2);
+    if (pasado >= 0) rayas(l, 0, 0, w, h, t, pasado > CARGA * 0.16);
     else l.borra(AZUL);
-    const m = p.margen;
-    const borde = Math.min(w, h) >= 208 ? 12 : 8;
-    l.caja(borde, borde, w - 2 * borde, h - 2 * borde, NEGRO);
-    const inicio = (v: number) => 8 * Math.ceil(Math.max(borde, v) / 8);
-    const x = inicio(m.izquierda), y = inicio(m.arriba);
-    const ancho = 8 * Math.floor((w - x - Math.max(borde, m.derecha)) / 8);
-    const alto = 8 * Math.floor((h - y - Math.max(borde, m.abajo)) / 8);
     const bobo = datos.jugadores[datos.actual]?.color ?? AMARILLO + BRILLO;
-    portada(l, x, y, ancho, alto, bobo, t, pasado / CARGA, flash(t));
+    portada(l, encuadra(w, h, p.margen), bobo, t, pasado < 0 ? -1 : pasado / CARGA, flash(t));
   }
 }

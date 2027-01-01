@@ -51,6 +51,17 @@ Quien prefiera un APK a instalar la web, que tenga en cuenta que `npm run apk` c
 - `src/app/` — pantallas, mandos, sonido y guardado.
 - `android/` — la ventana nativa que envuelve el juego.
 
+### Cómo se dibuja
+
+Todo sale de un lienzo de unos 216 × 480 píxeles gordos con los quince colores del Spectrum, sin suavizar nada. Los dibujos respetan la norma de la máquina: **dos colores por cada bloque de 8 × 8**. Hay pruebas que lo vigilan, también en la portada mientras se mueve.
+
+- `portada.ts` compone la portada para cualquier pantalla: la ilustración (`reflejo.ts`, en cinco tamaños) se apoya en el borde y nunca se estira. Al cargar, llegan primero los píxeles por tercios y luego los colores, como en la cinta.
+- `retratos.ts` tiene los Bobos de 32 × 32 de los menús y los carteles; `dibujos.ts`, las cosas del tablero y las caras que ponen.
+- `efectos.ts` son las chispas, ondas, puertas que se abren y cosas que se hunden. Cada efecto se dibuja a partir del tiempo que lleva, sin recordar nada.
+- `trama.ts` es la matriz de Bayer con la que se hacen los fundidos: nada es medio transparente, solo hay más o menos puntos.
+
+Quien tenga puesto en el móvil «reducir el movimiento» no ve temblores, destellos del borde ni barridos entre pantallas.
+
 ### Cómo se inventa un nivel
 
 No hay plantillas: los niveles **evolucionan**. Un *taller* toma un tablero, lo retoca (mueve una palabra, pone un estorbo en mitad del camino, injerta un trozo de otro nivel) y, si lo que sale es nuevo o más limpio, se lo queda y sigue a partir de ahí. Hay diecinueve talleres, cada uno con su vocabulario y sus manías.

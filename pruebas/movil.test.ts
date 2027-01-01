@@ -60,6 +60,8 @@ async function resuelve(p: Pagina, conTeclas: boolean): Promise<void> {
     await p.espera(`bobo.escena.partida.pasos === ${i + 1}`);
   }
   await p.espera(`bobo.escena.cuadro === 'ganado'`);
+  const celebra = await p.evalua<number>('bobo.escena.cuadroDesde - bobo.escena.ganadoEn');
+  assert.ok(celebra >= 1100, `el cartel tapa la fiesta: sale a los ${Math.round(celebra)} ms`);
 }
 
 describe('en un móvil', { concurrency: 4, skip: saltar }, () => {
@@ -169,8 +171,9 @@ describe('en un móvil', { concurrency: 4, skip: saltar }, () => {
     await manda('touchStart', [apoyado]);
     await pausa(700);
     for (const [k, tipo] of ['touchStart', 'touchMove', 'touchMove'].entries()) await manda(tipo, [apoyado, { x: x + 100, y: y - 40 * k, id: 6 }]);
-    await manda('touchEnd', [apoyado]);
-    await pausa(300);
+    // Chrome levanta los dedos que se le nombran: el que se ha deslizado, y no el pulgar.
+    await manda('touchEnd', [{ x: x + 100, y: y - 80, id: 6 }]);
+    await pausa(500);
     assert.equal(await pasos(), quedan + 1);
     assert.equal((await rastro()).at(-1), '3');
     await manda('touchEnd', []);

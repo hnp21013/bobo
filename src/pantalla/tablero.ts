@@ -3,9 +3,13 @@
 import { MUERTO, type Motor, type Regla } from '../juego/motor.ts';
 import { COSA, PROP, esPalabra, esPropiedad, palabraProp, propConcordada, textoDe, TXT_PROP } from '../juego/palabras.ts';
 import type { Tema } from '../juego/temas.ts';
-import { AMARILLO, AZUL, BLANCO, BRILLO, ROJO, VERDE } from './colores.ts';
+import { AMARILLO, AZUL, BLANCO, BRILLO, CIAN, NEGRO, ROJO, VERDE } from './colores.ts';
 import { COSA_DIBUJO, LADO, colorDe, ficha } from './fichas.ts';
+import type { Gesto } from './dibujos.ts';
+import { cruz, destello } from './efectos.ts';
+import { gestoDe } from './fichas.ts';
 import type { Dibujo, Lienzo } from './lienzo.ts';
+import { suerte, trama } from './trama.ts';
 
 /** Lo que hay que saber de un tablero para dibujarlo. */
 export interface Vista {
@@ -27,10 +31,30 @@ export interface Detalles {
   miraIzquierda?: boolean;
   /** Objetos que no se dibujan. */
   oculta?: (i: number) => boolean;
+  /** El reloj, en milisegundos. Sin él no hay brillos ni pestañeos: queda una imagen quieta. */
+  t?: number;
+  /** La cara de los TÚ, si no es la de siempre. Las demás criaturas pestañean por su cuenta. */
+  gestoTu?: (i: number) => Gesto | undefined;
+  /** Están todos de fiesta. */
+  fiesta?: boolean;
+  /** Ancho y alto de un objeto aplastado o estirado, con los pies en su sitio. */
+  talla?: (i: number) => readonly [number, number] | undefined;
+  /** Un objeto que aparece (`de` es null) o que se está convirtiendo en otro: qué parte se ve ya. */
+  funde?: (i: number) => { de: Dibujo | null; f: number } | undefined;
 }
 
 /** Lo que está en el suelo se pinta antes que lo que se le pone encima. */
 const CAPA_BAJA = new Set<number>([COSA.AGUA, COSA.LAVA, COSA.HOYO]);
+/** En fila se ven demasiado iguales: la mitad se dibujan del revés. */
+const TIENE_REVES = new Set<number>([COSA.ARBOL, COSA.CACTUS, COSA.ROCA, COSA.SETA, COSA.SETO]);
+/** Lo que reluce de vez en cuando, y dónde. */
+const RELUCE = new Map<number, readonly (readonly [number, number])[]>([
+  [COSA.GEMA, [[4, 3], [11, 5], [7, 11]]], [COSA.COPA, [[5, 3], [11, 6]]], [COSA.LLAVE, [[4, 4], [13, 7]]],
+  [COSA.LUNA, [[13, 4], [3, 8]]], [COSA.HIELO, [[4, 4], [11, 10]]],
+]);
+const METAS_RELUCEN = [[12, 3], [3, 5], [10, 12]] as const;
+const RITMO_BRILLO = 5200;
+const DURA_BRILLO = 520;
 /** El resto de criaturas solo cambian de fotograma cuando se mueven. */
 const SE_MUEVE_SOLA = new Set<number>([COSA.AGUA, COSA.LAVA, COSA.FUEGO, COSA.BANDERA, COSA.ARANA]);
 
@@ -82,6 +106,34 @@ function pintaCaja(l: Lienzo, x: number, y: number, encendida: number | null): v
   l.caja(x, y + LADO - 1, LADO, 1, encendida);
 }
 
+/** Cuánto se come la orilla a lo largo de un lado, y dónde hay espuma. */
+const ORILLA = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0];
+
+/** El agua y la lava acaban en una orilla irregular donde no siguen en la casilla de al lado. */
+function pintaOrilla(l: Lienzo, x: number, y: number, sigue: readonly boolean[], espuma: number, foto: number): void {
+  const n = LADO - 1;
+  // Derecha, abajo, izquierda y arriba.
+  const sitio = [
+    (k: number, d: number) => [n - d, k], (k: number, d: number) => [k, n - d],
+    (k: number, d: number) => [d, k], (k: number, d: number) => [k, d],
+  ] as const;
+  sitio.forEach((en, lado) => {
+    if (sigue[lado]) return;
+    for (let k = 0; k < LADO; k++) {
+      // En las esquinas de fuera se redondea.
+      const esquina = Math.max(k < 3 && !sigue[lado % 2 ? 2 : 3] ? 3 - k : 0, k > 12 && !sigue[lado % 2 ? 0 : 1] ? k - 12 : 0);
+      const come = Math.max(ORILLA[(k + lado * 5) % LADO]!, esquina);
+      for (let d = 0; d < come; d++) { const [i, j] = en(k, d); l.punto(x + i!, y + j!, NEGRO); }
+      if ((k * 3 + foto * 5 + lado) % 7 < 5) { const [i, j] = en(k, come); l.punto(x + i!, y + j!, espuma); }
+    }
+  });
+}
+
+/** Donde no hay más muro encima, el muro termina en almenas. */
+function pintaAlmenas(l: Lienzo, x: number, y: number): void {
+  for (const a of [5, 13]) l.caja(x + a, y, 3, 3, NEGRO);
+}
+
 /** Enciende las palabras de una frase. */
 export function enciende(l: Lienzo, r: Regla, ancho: number, color: number): void {
   for (const c of r.celdas) pintaCaja(l, (c % ancho) * LADO, Math.floor(c / ancho) * LADO, color);
@@ -106,6 +158,27 @@ export function pintaTablero(l: Lienzo, v: Vista, tema: Tema, ox: number, oy: nu
   for (const i of indices) if (!esPalabra(v.tipo[i]!)) debajo.add(v.pos[i]!);
   const asoma = foto % 6 === 5;
 
+  // Qué hay en cada casilla que siga en las de al lado. Lo que se está moviendo va por libre.
+  const reloj = d.t ?? 0;
+  const firmes = new Set<number>();
+  for (const i of indices) {
+    const [mx, my] = mueve?.(i) ?? [0, 0];
+    if (mx || my) continue;
+    const c = v.pos[i]!;
+    firmes.add(v.tipo[i]! * 256 + c);
+    // La hierba no asoma por los huecos de lo que tiene encima. El puntito de la esquina se queda.
+    const esquina = l.px[(oy + Math.floor(c / v.ancho) * LADO) * l.ancho + ox + (c % v.ancho) * LADO]!;
+    l.caja(ox + (c % v.ancho) * LADO, oy + Math.floor(c / v.ancho) * LADO, LADO, LADO, NEGRO);
+    l.punto(ox + (c % v.ancho) * LADO, oy + Math.floor(c / v.ancho) * LADO, esquina);
+  }
+  const metas = new Set(v.reglas.filter((r) => r.objeto === palabraProp(PROP.META)).map((r) => r.sujeto));
+  const vecinos = (t: number, c: number): boolean[] => {
+    const cx = c % v.ancho;
+    // Más allá del tablero se supone que sigue: así no se dibuja una orilla contra el marco.
+    return [cx === v.ancho - 1 || firmes.has(t * 256 + c + 1), c + v.ancho >= v.ancho * v.alto || firmes.has(t * 256 + c + v.ancho),
+      cx === 0 || firmes.has(t * 256 + c - 1), c < v.ancho || firmes.has(t * 256 + c - v.ancho)];
+  };
+
   for (const i of indices) {
     const t = v.tipo[i]!;
     const c = v.pos[i]!;
@@ -122,8 +195,31 @@ export function pintaTablero(l: Lienzo, v: Vista, tema: Tema, ox: number, oy: nu
       const cual = tus.has(t) && !SE_MUEVE_SOLA.has(t) ? fotoTu : SE_MUEVE_SOLA.has(t) ? foto : 0;
       dibujo = fotos[cual % fotos.length]!;
       espejo = tus.has(t) && miraIzquierda;
+      if (!tus.has(t) && TIENE_REVES.has(t)) espejo = suerte(i, t) < 0.5;
+      const pestanea = d.t !== undefined && (reloj + suerte(i, t) * 4700) % 4700 < 150;
+      const gesto = d.fiesta ? 'contento' : tus.has(t) ? d.gestoTu?.(i) : pestanea ? 'parpadea' : undefined;
+      if (gesto) dibujo = gestoDe(t, gesto) ?? dibujo;
     }
-    l.dibuja(dibujo, x, y, { bobo, espejo });
+    const fundido = d.funde?.(i);
+    const talla = d.talla?.(i);
+    if (fundido) {
+      // Con la trama, unos píxeles son ya del dibujo nuevo y otros todavía del viejo.
+      const esc = { bobo, espejo };
+      if (fundido.de) l.dibujaTramado(fundido.de, x, y, (i2, j2) => trama(i2, j2) >= fundido.f, { bobo });
+      l.dibujaTramado(dibujo, x, y, (i2, j2) => trama(i2, j2) < fundido.f, esc);
+      if (fundido.f < 0.9) continue;
+    } else if (talla) l.dibujaEstirado(dibujo, x + Math.round((LADO - talla[0]) / 2), y + LADO - talla[1], talla[0], talla[1], { bobo, espejo });
+    else l.dibuja(dibujo, x, y, { bobo, espejo });
+    if (t === COSA.AGUA || t === COSA.LAVA) pintaOrilla(l, x, y, vecinos(t, c), t === COSA.AGUA ? CIAN + BRILLO : AMARILLO + BRILLO, foto);
+    else if (t === COSA.MURO && !vecinos(t, c)[3]) pintaAlmenas(l, x, y);
+    // La meta reluce más a menudo: es a donde hay que ir.
+    const puntos = RELUCE.get(t) ?? (metas.has(t) && !esPalabra(t) ? METAS_RELUCEN : undefined);
+    if (puntos && d.t !== undefined && !fundido) {
+      const ritmo = metas.has(t) ? RITMO_BRILLO / 2.5 : RITMO_BRILLO;
+      const fase = reloj + suerte(i, 11) * ritmo;
+      const [px, py] = puntos[Math.floor(fase / ritmo) % puntos.length]!;
+      cruz(l, x + px, y + py, destello((fase % ritmo) / DURA_BRILLO), BLANCO + BRILLO);
+    }
     if (esPalabra(t)) pintaCaja(l, x, y, activas.has(c) ? BLANCO + BRILLO : null);
   }
 }

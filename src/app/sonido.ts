@@ -66,11 +66,13 @@ export class Sonido {
   tope(): void { this.pitido(60, 0.03, 0, 50, 0.5); }
   boton(): void { this.pitido(880, 0.025, 0, 880, 0.5); this.tiembla(6); }
   deshace(): void { this.pitido(300, 0.05, 0, 620, 0.5); }
-  reglaNueva(): void { this.melodia([[nota(0), 0.05], [nota(4), 0.05], [nota(7), 0.05], [nota(12), 0.1]]); this.tiembla(25); }
+  /** Una nota por palabra, y otra más alta cuando la frase hace efecto. */
+  reglaNueva(): void { this.melodia([[nota(0), 0.065], [nota(4), 0.065], [nota(7), 0.065], [nota(12), 0.12]]); this.tiembla(25); }
   reglaRota(): void { this.melodia([[nota(7), 0.05], [nota(3), 0.05], [nota(-2), 0.09]]); this.tiembla(15); }
   hunde(): void { this.pitido(420, 0.22, 0, 60, 0.8); this.tiembla(20); }
   abre(): void { this.melodia([[nota(12), 0.04], [0, 0.02], [nota(12), 0.04], [nota(19), 0.12]]); this.tiembla(20); }
   muere(): void { this.melodia([[nota(3), 0.09], [nota(1), 0.09], [nota(-1), 0.09], [nota(-6), 0.25]]); this.tiembla([30, 40, 60]); }
+  estrella(): void { this.melodia([[nota(19), 0.04], [nota(24), 0.1]], 0, 0.6); }
   pista(): void { this.melodia([[nota(9), 0.07], [nota(14), 0.12]], 0, 0.8); }
 
   transforma(): void {

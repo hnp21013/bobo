@@ -1,6 +1,6 @@
 // Arranque: junta la pantalla, los mandos, el sonido y la pantalla que toque en cada momento.
 
-import type { App, Escena } from './escenas/base.ts';
+import { CALMA, type App, type Escena } from './escenas/base.ts';
 import { Portada } from './escenas/portada.ts';
 import { escuchaEntradas } from './entrada.ts';
 import { Fabrica } from './fabrica.ts';
@@ -9,7 +9,8 @@ import { Interfaz } from './interfaz.ts';
 import { Pantalla } from './pantalla.ts';
 import { Sonido } from './sonido.ts';
 
-const FUNDIDO = 130;
+/** Recién llegado a una pantalla no se hace caso a los dedos: suelen ser el segundo toque de uno doble. */
+const SORDERA = 170;
 /** Sin nada moviéndose bastan unos pocos fotogramas por segundo: el agua, los parpadeos... */
 const REPOSO = 80;
 
@@ -20,7 +21,6 @@ class Bobo implements App {
   readonly fabrica = new Fabrica();
   private escena: Escena;
   private proxima: Escena | null = null;
-  private fundiendo = 0;
   private ultimo = 0;
   private despierto = true;
 
@@ -31,11 +31,12 @@ class Bobo implements App {
     this.escena = new Portada(this);
 
     escuchaEntradas(canvas, this.ui, (x, y) => this.pantalla.aqui(x, y), {
-      desliza: (d) => { this.escena.desliza?.(d); this.aviva(); },
-      toca: (x, y) => { this.escena.toca?.(x, y); this.aviva(); },
-      deshaz: () => { this.escena.deshaz?.(); this.aviva(); },
+      desliza: (d) => { if (!this.ui.sorda) this.escena.desliza?.(d); this.aviva(); },
+      toca: (x, y) => { if (!this.ui.sorda) this.escena.toca?.(x, y); this.aviva(); },
+      deshaz: () => { if (!this.ui.sorda) this.escena.deshaz?.(); this.aviva(); },
       tecla: (k) => {
         this.aviva();
+        if (this.ui.sorda) return true;
         if (k === 'Escape') { this.escena.atras(); return true; }
         return this.escena.tecla?.(k) ?? false;
       },
@@ -55,7 +56,6 @@ class Bobo implements App {
 
   ve(escena: Escena): void {
     this.proxima = escena;
-    this.fundiendo = performance.now();
     this.ui.pulsados.clear();
   }
 
@@ -79,22 +79,21 @@ class Bobo implements App {
     requestAnimationFrame((q) => this.bucle(q));
     if (!this.despierto) return;
     const ahora = performance.now();
-    if (this.proxima && ahora - this.fundiendo > FUNDIDO) {
+    const p = this.pantalla;
+    if (this.proxima) {
+      if (!CALMA) p.cambia(ahora, this.proxima.hondura >= this.escena.hondura ? 1 : -1);
       this.escena = this.proxima;
       this.proxima = null;
-      this.fundiendo = ahora;
+      this.ui.ensordece(ahora + SORDERA);
+      this.ultimo = 0;
     }
-    const fundido = ahora - this.fundiendo < FUNDIDO + 40;
-    if (!fundido && !this.proxima && !this.escena.movida?.(ahora) && !this.ui.pulsados.size && t - this.ultimo < REPOSO) return;
+    if (!p.cambiando(ahora) && !this.escena.movida?.(ahora) && !this.ui.viva && t - this.ultimo < REPOSO) return;
     this.ultimo = t;
 
-    const p = this.pantalla;
-    const f = Math.min(1, (ahora - this.fundiendo) / FUNDIDO);
-    p.fundido = this.proxima ? f : 1 - f;
     p.empieza();
-    this.ui.empieza(p.l);
+    this.ui.empieza(p.l, ahora);
     this.escena.dibuja(ahora);
-    p.termina();
+    p.termina(ahora);
   }
 }
 

@@ -98,6 +98,41 @@ export class Lienzo {
     }
   }
 
+  /** Solo los píxeles del dibujo que diga `cuales`, que recibe su sitio en el lienzo. */
+  dibujaTramado(d: Dibujo, x: number, y: number, cuales: (x: number, y: number) => boolean, como: ComoPintar = {}): void {
+    const { bobo = 14, tinta, espejo = false } = como;
+    for (let j = 0; j < d.alto; j++) {
+      for (let i = 0; i < d.ancho; i++) {
+        const c = d.px[j * d.ancho + (espejo ? d.ancho - 1 - i : i)]!;
+        if (c !== NADA && cuales(x + i, y + j)) this.punto(x + i, y + j, tinta ?? (c === COLOR_BOBO ? bobo : c));
+      }
+    }
+  }
+
+  /** El dibujo aplastado o estirado hasta ocupar w × h, repitiendo o saltándose filas y columnas. */
+  dibujaEstirado(d: Dibujo, x: number, y: number, w: number, h: number, como: ComoPintar = {}): void {
+    const { bobo = 14, tinta, espejo = false } = como;
+    for (let j = 0; j < h; j++) {
+      const sy = Math.min(d.alto - 1, Math.floor(((j + 0.5) * d.alto) / h));
+      for (let i = 0; i < w; i++) {
+        const sx = Math.min(d.ancho - 1, Math.floor(((i + 0.5) * d.ancho) / w));
+        const c = d.px[sy * d.ancho + (espejo ? d.ancho - 1 - sx : sx)]!;
+        if (c !== NADA) this.punto(x + i, y + j, tinta ?? (c === COLOR_BOBO ? bobo : c));
+      }
+    }
+  }
+
+  /** Cambia la tinta por el papel, como el FLASH, y de paso le da ese color a lo que no sea negro. */
+  invierte(x: number, y: number, w: number, h: number, color: number): void {
+    const papel = this.px[(y + 1) * this.ancho + x + 2];
+    for (let j = Math.max(0, y); j < Math.min(this.alto, y + h); j++) {
+      for (let i = Math.max(0, x); i < Math.min(this.ancho, x + w); i++) {
+        const k = j * this.ancho + i;
+        this.px[k] = (this.px[k] === papel) === (papel === NEGRO) ? color : NEGRO;
+      }
+    }
+  }
+
   letra(l: Letra, x: number, y: number, color: number, zoomX = 1, zoomY = zoomX): void {
     l.filas.forEach((bits, j) => {
       for (let i = 0; i < l.ancho; i++) {

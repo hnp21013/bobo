@@ -1,10 +1,10 @@
 // La imagen de cada cosa y de cada palabra del tablero.
 
 import {
-  COSA, COSAS, PROP, TXT_ES, TXT_NOMBRE, TXT_PROP, TXT_Y, esNombre, esPropiedad,
+  COSA, COSAS, PROP, TXT_ES, TXT_NOMBRE, TXT_PROP, TXT_Y, esNombre, esPalabra, esPropiedad, textoDe,
 } from '../juego/palabras.ts';
 import { AMARILLO, AZUL, BLANCO, BRILLO, CIAN, COLOR_BOBO, MAGENTA, NADA, NEGRO, ROJO, VERDE } from './colores.ts';
-import { DIBUJOS } from './dibujos.ts';
+import { DIBUJOS, GESTOS, type Gesto } from './dibujos.ts';
 import { FICHA_ESTRECHA, FICHA_FINA, FICHA_GRUESA, type Letra } from './letras.ts';
 import { Lienzo, leeDibujo, type Dibujo } from './lienzo.ts';
 
@@ -16,6 +16,13 @@ export const COSA_DIBUJO: readonly (readonly Dibujo[])[] = COSAS.map((c, i) => {
   if (!d) throw new Error(`Falta el dibujo de ${c.nombre}`);
   return d.map(leeDibujo);
 });
+
+const GESTO_DIBUJO = new Map(Object.entries(GESTOS).map(([cosa, gestos]) => [
+  Number(cosa), Object.fromEntries(Object.entries(gestos).map(([g, d]) => [g, leeDibujo(d)])) as Partial<Record<Gesto, Dibujo>>,
+]));
+
+/** La cara que pone esa cosa, si es de las que tienen cara. */
+export const gestoDe = (cosa: number, gesto: Gesto): Dibujo | undefined => GESTO_DIBUJO.get(cosa)?.[gesto];
 
 /** Color de cada palabra: el que más se ve en su dibujo, para que se emparejen de un vistazo. */
 const COLOR_COSA: readonly number[] = COSA_DIBUJO.map(([d], i) => {
@@ -106,3 +113,7 @@ export function ficha(texto: string, tipo: number, color: number, activa: boolea
   }
   return d;
 }
+
+/** La imagen de cualquier tipo, sea cosa o palabra. */
+export const imagenDe = (tipo: number, bobo: number): Dibujo =>
+  (esPalabra(tipo) ? ficha(textoDe(tipo), tipo, colorDe(tipo, bobo), true) : COSA_DIBUJO[tipo]![0]!);

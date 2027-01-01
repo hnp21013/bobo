@@ -1,51 +1,88 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Lienzo } from '../src/pantalla/lienzo.ts';
-import { composicion, portada, reflejo, rotulo } from '../src/pantalla/portada.ts';
+import { encuadra, portada, reflejo, rotulo } from '../src/pantalla/portada.ts';
+import { FESTEJO, PROFESOR, RETRATOS } from '../src/pantalla/retratos.ts';
 import { icono } from '../herramientas/icono.ts';
 
-function atributos(l: Lienzo) {
-  for (let y = 0; y < l.alto; y += 8) for (let x = 0; x < l.ancho; x += 8) {
+/** Como mucho dos colores por bloque, y todos con brillo (o negro). */
+function atributos(l: { ancho: number; alto: number; px: Uint8Array }, x0 = 0, y0 = 0, w = l.ancho, h = l.alto, que = ''): void {
+  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) {
     const colores = new Set<number>();
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-      const c = l.px[(y + j) * l.ancho + x + i]!;
-      assert.ok(c === 0 || (c >= 9 && c <= 15));
-      colores.add(c);
+      const c = l.px[(y0 + y + j) * l.ancho + x0 + x + i]!;
+      colores.add(c === 255 ? 0 : c);
     }
-    assert.ok(colores.size <= 2, `Celda ${x},${y} en ${l.ancho}×${l.alto}`);
+    for (const c of colores) assert.ok(c === 0 || (c >= 9 && c <= 15) || c === 254, `${que}: color ${c}`);
+    assert.ok(colores.size <= 2, `${que}: el bloque ${x / 8},${y / 8} tiene ${[...colores].join()}`);
   }
 }
 
-test('la ilustración y el rótulo respetan los atributos del Spectrum', () => {
+test('la ilustración, el rótulo y los retratos respetan los atributos del Spectrum', () => {
   for (const n of [64, 96, 120, 152, 184]) atributos(reflejo(n));
   for (const grande of [true, false]) atributos(rotulo(grande));
-  for (const [w, h] of [[184, 448], [448, 184], [184, 184], [304, 184]]) {
-    for (const carga of [-1, 0, .52, .9]) {
-      const l = new Lienzo(w!, h!);
-      portada(l, 0, 0, w!, h!, 13, 420, carga, true);
-      atributos(l);
+  for (const [modo, fotos] of Object.entries(RETRATOS)) for (const d of fotos) atributos(d, 0, 0, 32, 32, `retrato ${modo}`);
+  for (const d of PROFESOR) atributos(d, 0, 0, 32, 32, 'profesor');
+  for (const d of FESTEJO) atributos(d, 0, 0, 24, 24, 'festejo');
+});
+
+test('y los respeta también en movimiento, cargando y con el Bobo de cualquier color', () => {
+  for (const [w, h] of [[216, 480], [480, 216], [240, 240], [320, 200]] as const) {
+    const e = encuadra(w, h);
+    const l = new Lienzo(w, h);
+    for (let t = 0; t < 8000; t += 410) {
+      portada(l, e, 9 + (t % 7), t, -1, t % 820 === 0);
+      atributos(l, e.x, e.y, e.w, e.h, `${w}×${h}, t=${t}`);
+    }
+    for (let f = 0; f <= 1; f += 0.09) {
+      portada(l, e, 13, 420, f, true);
+      atributos(l, e.x, e.y, e.w, e.h, `${w}×${h}, carga ${f.toFixed(2)}`);
     }
   }
 });
 
-test('la portada cabe en el área útil sin solapar las tres piezas', () => {
-  for (let w = 144; w <= 640; w += 8) for (let h = 144; h <= 640; h += 8) {
-    const { titulo, lado, cx, ty, ax, ay, aviso } = composicion(w, h);
-    const radio = Math.max(72, titulo.ancho / 2);
-    assert.ok(cx >= radio && cx + radio <= w && ty >= 0 && aviso + 16 <= h);
-    assert.ok(lado > 0 && ax >= 0 && ay >= 0 && ax + lado <= w && ay + lado <= h);
-    assert.ok(ty + titulo.alto <= aviso);
-    assert.ok(cx + radio <= ax || (ty + titulo.alto <= ay && ay + lado <= aviso), `${w}×${h}`);
+test('la portada cabe en cualquier pantalla sin que se pisen sus tres piezas', () => {
+  const muescas = [{ arriba: 0, derecha: 0, abajo: 0, izquierda: 0 }, { arriba: 9, derecha: 3, abajo: 6, izquierda: 11 }];
+  for (const m of muescas) for (let ancho = 176; ancho <= 640; ancho += 7) for (let alto = 176; alto <= 640; alto += 7) {
+    const e = encuadra(ancho, alto, m);
+    const r = rotulo(e.grande);
+    const que = `${ancho}×${alto}`;
+    assert.ok(e.w % 8 === 0 && e.h % 8 === 0, que);
+    assert.ok(e.x >= m.izquierda + 8 && e.y >= m.arriba + 8 && e.x + e.w <= ancho - m.derecha - 8 && e.y + e.h <= alto - m.abajo - 8, `${que} se sale del borde`);
+    const piezas = [[e.ax, e.ay, e.lado, e.lado], [e.tx, e.ty, r.ancho, r.alto], [e.vx, e.vy, 144, 16]] as const;
+    assert.ok(e.lado >= 64, que);
+    for (const [k, [x, y, w, h]] of piezas.entries()) {
+      assert.ok(x % 8 === 0 && y % 8 === 0, `${que}: la pieza ${k} no está en la rejilla`);
+      assert.ok(x >= 0 && y >= 0 && x + w <= e.w && y + h <= e.h, `${que}: la pieza ${k} se sale`);
+      for (const [x2, y2, w2, h2] of piezas.slice(k + 1)) {
+        assert.ok(x + w <= x2 || x2 + w2 <= x || y + h <= y2 || y2 + h2 <= y, `${que}: la pieza ${k} pisa a otra`);
+      }
+    }
   }
 });
 
-test('el recorte circular conserva las cuatro franjas', () => {
+test('al cargar no hay nada al principio y al final está todo', () => {
+  const e = encuadra(216, 480);
+  const pinta = (f: number) => { const l = new Lienzo(216, 480); portada(l, e, 14, 1000, f, true); return l; };
+  const cuenta = (l: Lienzo, vale: (c: number) => boolean) => {
+    let n = 0;
+    for (let y = e.ay; y < e.h; y++) for (let x = 0; x < e.w; x++) if (vale(l.px[(e.y + y) * l.ancho + e.x + x]!)) n++;
+    return n;
+  };
+  const entera = cuenta(pinta(-1), (c) => c > 0);
+  assert.equal(cuenta(pinta(0.1), (c) => c > 0), 0);
+  const mitad = pinta(0.6);
+  assert.ok(cuenta(mitad, (c) => c > 0) > entera * 0.3);
+  assert.equal(cuenta(mitad, (c) => c > 0 && c !== 15), 0, 'los colores llegan después');
+  assert.deepEqual(cuenta(pinta(0.99), (c) => c > 0 && c !== 15), cuenta(pinta(-1), (c) => c > 0 && c !== 15));
+});
+
+test('el recorte circular del icono conserva las cuatro franjas', () => {
   for (const [l, r] of [[icono(64, 3, 7), 32], [icono(128, 5, 12), 51], [icono(108, 3, 8), 33]] as const) {
     const colores = new Set<number>();
     const c = l.ancho / 2;
     for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) {
-      if (Math.hypot(x + .5, y + .5) < r && x > r / 2)
-        colores.add(l.px[(c + y) * l.ancho + c + x]!);
+      if (Math.hypot(x + 0.5, y + 0.5) < r && x > r / 2) colores.add(l.px[(c + y) * l.ancho + c + x]!);
     }
     for (const tinta of [10, 14, 12, 13]) assert.ok(colores.has(tinta), `${l.ancho}: ${tinta}`);
   }

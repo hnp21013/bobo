@@ -1,8 +1,9 @@
 // El lienzo de verdad: reparte los píxeles gordos sobre los del móvil, sin suavizar nada.
 // Se dibuja en tres capas: la interfaz, el tablero (que puede ir a otro tamaño) y lo que va encima.
 
-import { NADA, RGB } from '../pantalla/colores.ts';
+import { NADA, RGB, css } from '../pantalla/colores.ts';
 import { Lienzo } from '../pantalla/lienzo.ts';
+import { entre } from '../pantalla/trama.ts';
 
 const PALETA = new Uint32Array(256);
 RGB.forEach(([r, g, b], i) => { PALETA[i] = (255 << 24) | (b << 16) | (g << 8) | r; });
@@ -31,6 +32,10 @@ class Capa {
   }
 }
 
+/** Lo que tarda la franja de colores en cruzar la pantalla. */
+const DURA_BARRIDO = 430;
+const FRANJA = [10, 14, 12, 13] as const;
+
 export interface Hueco { x: number; y: number; w: number; h: number }
 
 export class Pantalla {
@@ -47,8 +52,9 @@ export class Pantalla {
   private tablero: Capa | null = null;
   private sitio = { x: 0, y: 0, zoom: 1 };
   private hayTablero = false;
-  /** Para el fundido entre pantallas: 0 se ve todo, 1 todo negro. */
-  fundido = 0;
+  /** Cómo se veía la pantalla anterior, mientras la franja de colores la va borrando. */
+  private readonly vieja = document.createElement('canvas');
+  private barrido: { desde: number; sentido: 1 | -1 } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -69,6 +75,7 @@ export class Pantalla {
     const h = Math.max(160, Math.round(caja.height * dpr));
     this.canvas.width = w;
     this.canvas.height = h;
+    this.barrido = null; // al girar el móvil, lo de antes ya no vale
     // Que el lado corto tenga algo más de 200 píxeles, como la tele de un Spectrum.
     this.zoom = Math.max(1, Math.floor(Math.min(w, h) / 200));
     this.ancho = Math.ceil(w / this.zoom);
@@ -117,23 +124,58 @@ export class Pantalla {
     ];
   }
 
+  /** Empieza a pasar de lo que se ve ahora a lo próximo que se dibuje: hacia delante (1) o de vuelta (-1). */
+  cambia(t: number, sentido: 1 | -1): void {
+    this.vieja.width = this.canvas.width;
+    this.vieja.height = this.canvas.height;
+    this.vieja.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    this.barrido = { desde: t, sentido };
+  }
+
+  cambiando(t: number): boolean {
+    return this.barrido !== null && t < this.barrido.desde + DURA_BARRIDO;
+  }
+
   /** Lo junta todo en la pantalla. */
-  termina(): void {
+  termina(t: number): void {
     const { ctx, zoom } = this;
     ctx.imageSmoothingEnabled = false;
     this.base.vuelca(ctx, 0, 0, zoom);
     if (this.hayTablero) this.tablero!.vuelca(ctx, this.sitio.x, this.sitio.y, this.sitio.zoom);
     this.sobre.vuelca(ctx, 0, 0, zoom);
-    if (this.fundido > 0) {
-      // Fundido por bloques de 8 × 8, como si se borraran los atributos.
-      ctx.fillStyle = '#000';
-      const lado = 8 * zoom;
-      const corte = this.fundido * 17;
-      for (let y = 0; y * 8 < this.alto; y++) {
-        for (let x = 0; x * 8 < this.ancho; x++) {
-          if (((x * 7 + y * 11) ^ (x * y)) % 16 < corte) ctx.fillRect(x * lado, y * lado, lado, lado);
-        }
-      }
+    if (this.barrido) {
+      if (this.cambiando(t)) this.barre((t - this.barrido.desde) / DURA_BARRIDO, this.barrido.sentido);
+      else this.barrido = null;
     }
+  }
+
+  /**
+   * La franja de colores del Spectrum cruza la pantalla en diagonal. Por donde ya ha pasado se ve la
+   * pantalla nueva; por donde no, la vieja.
+   */
+  private barre(f: number, sentido: 1 | -1): void {
+    const { ctx, zoom, ancho, alto } = this;
+    const g = Math.max(9, Math.round(Math.max(ancho, alto) / 26));
+    const suave = entre(f) ** 2 * (3 - 2 * entre(f));
+    const avance = sentido > 0 ? suave : 1 - suave;
+    const x0 = -4 * g - alto / 2 + avance * (ancho + alto / 2 + 4 * g);
+    const x = (y: number) => Math.floor(x0 + (alto - y) / 2);
+    // El corte va por debajo de la franja, así que no se le ve el filo.
+    const medio = 2 * g;
+    const fuera = sentido > 0 ? ancho + 1 : -1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo((x(0) + medio) * zoom, 0);
+    ctx.lineTo(Math.max(fuera, sentido > 0 ? x(0) + medio : fuera) * zoom, 0);
+    ctx.lineTo(Math.max(fuera, sentido > 0 ? x(alto) + medio : fuera) * zoom, alto * zoom);
+    ctx.lineTo((x(alto) + medio) * zoom, alto * zoom);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(this.vieja, 0, 0);
+    ctx.restore();
+    FRANJA.forEach((color, i) => {
+      ctx.fillStyle = css(color);
+      for (let y = 0; y < alto; y += 2) ctx.fillRect((x(y) + i * g) * zoom, y * zoom, g * zoom, 2 * zoom);
+    });
   }
 }

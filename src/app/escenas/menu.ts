@@ -4,8 +4,10 @@ import { DIFICULTADES } from '../../juego/generador/generador.ts';
 import { NUM_LECCIONES } from '../../juego/escuela.ts';
 import { COSA } from '../../juego/palabras.ts';
 import { AMARILLO, BLANCO, BRILLO, CIAN, MAGENTA, NEGRO, ROJO, VERDE } from '../../pantalla/colores.ts';
-import { COSA_DIBUJO } from '../../pantalla/fichas.ts';
+import { cruz, destello } from '../../pantalla/efectos.ts';
+import { COSA_DIBUJO, gestoDe } from '../../pantalla/fichas.ts';
 import { anchoFina, anchoTexto, renglones } from '../../pantalla/lienzo.ts';
+import { RETRATOS } from '../../pantalla/retratos.ts';
 import { ESCUELA } from '../fabrica.ts';
 import { cuantas, datos, guarda, jugador, siguiente } from '../guardado.ts';
 import { icono, type Icono } from '../interfaz.ts';
@@ -29,6 +31,7 @@ export const nombreModo = (modo: number): string => MODOS.find((m) => m.modo ===
 export const colorModo = (modo: number): number => MODOS.find((m) => m.modo === modo)!.color;
 
 export class Menu implements Escena {
+  readonly hondura = 2;
   private readonly app: App;
 
   constructor(app: App) {
@@ -72,10 +75,13 @@ export class Menu implements Escena {
     const jh = lado ? 86 : 44;
     const lleno = ui.cartel(l, { id: 'jugador', x: jx, y: jy, w: jw, h: jh, color: j.color, al: () => { sonido.boton(); this.atras(); } });
     const tinta = lleno ? NEGRO : BLANCO + BRILLO;
-    const foto = t % 2900 < 160 ? 2 : 0;
-    const dibujoBobo = COSA_DIBUJO[COSA.BOBO]![foto]!;
+    // Bobo mira a los botones, pestañea y a ratos vuelve a mirarte.
+    const k = t % 5800;
+    const gesto = k < 160 || (k > 2900 && k < 3060) ? 'parpadea' : k > 1400 && k < 2500 ? 'derecha' : k > 3600 && k < 4400 ? 'contento' : undefined;
+    const dibujoBobo = (gesto && gestoDe(COSA.BOBO, gesto)) || COSA_DIBUJO[COSA.BOBO]![0]!;
     const pintaCuenta = (x: number, y: number) => {
       l.dibuja(icono('estrella'), x, y - 4, lleno ? { tinta: NEGRO } : {});
+      if (!lleno) cruz(l, x + 11, y, destello((t % 3400) / 560), BLANCO + BRILLO);
       l.texto(String(cuantas(j)), x + 20, y + 1, lleno ? NEGRO : AMARILLO + BRILLO);
     };
     if (lado) {
@@ -139,12 +145,20 @@ export class Menu implements Escena {
       const f = ui.cartel(l, { id: `m${m.modo}`, x: mx, y, w: mw - mapa - 4, h: fh, color: m.color, al: () => this.juega(m.modo) });
       const cy = Math.round(y + fh / 2);
       const c = f ? NEGRO : m.color;
-      l.dibuja(COSA_DIBUJO[m.cosa]![0]!, mx + 7, cy - 8, f ? { tinta: NEGRO } : {});
-      l.texto(m.nombre, mx + 30, cy - (fh >= 34 ? 9 : 4), c);
+      // Con sitio, un retrato de Bobo que se mueve; si no, el dibujo pequeño de siempre.
+      const retrato = fh >= 37;
+      const tx = mx + (retrato ? 41 : 30);
+      if (retrato) {
+        const fotos = RETRATOS[m.modo]!;
+        // Cada uno a su ritmo, para que no parezca un desfile.
+        const cual = Math.floor((t + i * 530) / 620) % (fotos.length + 1) === fotos.length ? 1 : 0;
+        l.dibuja(fotos[cual]!, mx + 5, cy - 16, f ? { tinta: NEGRO } : { bobo: j.color });
+      } else l.dibuja(COSA_DIBUJO[m.cosa]![0]!, mx + 7, cy - 8, f ? { tinta: NEGRO } : {});
+      l.texto(m.nombre, tx, cy - (fh >= 34 ? 9 : 4), c);
       const n = siguiente(j, m.modo);
       const hecho = m.modo === ESCUELA && n > NUM_LECCIONES;
       const nota = hecho ? '¡TERMINADA!' : m.modo === ESCUELA ? `LECCIÓN ${n} DE ${NUM_LECCIONES}` : cuantas(j, m.modo) || n > 1 ? `NIVEL ${n}` : m.lema;
-      if (fh >= 34) l.fina(nota, mx + 30, cy + 4, f ? NEGRO : BLANCO + BRILLO);
+      if (fh >= 34) l.fina(nota, tx, cy + 4, f ? NEGRO : BLANCO + BRILLO);
       // El mapa de niveles
       const g2 = ui.cartel(l, { id: `n${m.modo}`, x: mx + mw - mapa, y, w: mapa, h: fh, color: m.color, al: () => { sonido.boton(); this.app.ve(new Niveles(this.app, m.modo)); } });
       const q = Math.round(mx + mw - mapa / 2);
@@ -171,7 +185,7 @@ export class Menu implements Escena {
     l.centrado('¡NIVELES NUEVOS!', x + w / 2, y + 11, flash(t) ? AMARILLO + BRILLO : BLANCO + BRILLO);
     texto.forEach((r, i) => l.centrado(r, x + w / 2, y + 27 + i * 11, BLANCO + BRILLO));
     dedo.forEach((r, i) => l.centrado(r, x + w / 2, y + 33 + (texto.length + i) * 11, VERDE + BRILLO));
-    ui.cartel(l, { id: 'vamos', x: x + Math.round(w / 2) - 50, y: y + h - 38, w: 100, h: 28, color: VERDE + BRILLO, lleno: true, texto: '¡VAMOS!', al: () => {
+    ui.cartel(l, { id: 'vamos', x: x + Math.round(w / 2) - 50, y: y + h - 38, w: 100, h: 28, color: VERDE + BRILLO, lleno: true, brilla: true, texto: '¡VAMOS!', al: () => {
       delete j.novedad;
       guarda();
       sonido.reglaNueva();

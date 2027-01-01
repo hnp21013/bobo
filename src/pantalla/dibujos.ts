@@ -177,111 +177,111 @@ rrr.rrrrrrr.rrrr
 ................`],
 
   [COSA.SETO]: [`
-..ggg..ggg..ggg.
-.g.gggg.gggg.ggg
-gggg.ggggg.ggggg
-gg.gggg.ggggg.gg
-ggggg.ggggg.gggg
-g.gggggg.ggggg.g
-ggg.ggggggg.gggg
-.gggg.ggg.gggg.g
-gg.gggggggg.gggg
+...ggg..gggg.g..
+.ggggggggg.gggg.
+gggg.gggggggggg.
+gg.ggggg.ggg.ggg
+ggggg.ggggggg.gg
+.ggg.gggg.gggggg
+gggggggg.ggggg.g
+gg.gg.gggggg.ggg
 ggggg.ggg.ggggg.
-g.gggggggggg.ggg
-gggg.gggg.gggggg
-gg.ggggg.gggg.gg
-ggggg.ggggg.gggg
-.ggggggg.ggggggg
-..ggg.ggg.gggg..`],
+g.gggggg.gggg.gg
+ggg.ggg.ggg.gggg
+.gg.g.gggg.ggg.g
+gg.ggg.g.gg.g.gg
+g.g.g.gg.g.gg.g.
+.g.gg.g.gg.g.gg.
+..g..g.gg.g.g...`],
 
   [COSA.VALLA]: [`
-..y.......y.....
-.yyy.....yyy....
-yyyyy...yyyyy...
-yyyyy...yyyyy...
+.y...y...y...y..
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
 yyyyyyyyyyyyyyyy
 yyyyyyyyyyyyyyyy
-yyyyy...yyyyy...
-yyyyy...yyyyy...
-yyyyy...yyyyy...
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
 yyyyyyyyyyyyyyyy
 yyyyyyyyyyyyyyyy
-yyyyy...yyyyy...
-yyyyy...yyyyy...
-yyyyy...yyyyy...
-yyyyy...yyyyy...
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
+yyy.yyy.yyy.yyy.
 ................`],
 
   [COSA.ARBOL]: [`
-.....GGGGG......
-..GGGGG.GGGGG...
-.GGG.GGGGGGGGG..
-GGGGGGGGG.GGGGG.
-GG.GGGGGGGGGG.GG
-GGGGGG.GGGGGGGGG
-.GGGGGGGGG.GGGG.
-..GGG.GGGGGGGG..
-.....rrrrrr.....
-......rrrr......
+.....GGGGGG.....
+..GGGGG.GGGGGG..
+.GGGGGGG.GGGGGG.
+GGGG.GGGGGGG.GGG
+GGGGG.GGGGGGG.GG
+GGGGGGGG.GGGGGGG
+.GGG.GGGG.GGG.G.
+..G.G.GGGG.G.G..
+...r..rrrr..r...
+....rrrr.rrr....
 ......rr.r......
-......rrrr......
+......r.rr......
 ......r.rr......
 ......rrrr......
-.....rrrrrr.....
-...rrrr..rrrr...`],
+....rrr.rrrr....
+..rrr.rrr.rrrr..`],
 
   [COSA.CACTUS]: [`
 ......GGGG......
 .....GG.GGG.....
-.....GGGG.G.....
-.GG..GG.GGG.....
-GG.G.GGGG.G..GG.
-GGGG.GG.GGG.GG.G
-GG.G.GGGG.G.GGGG
-GGGG.GG.GGG.GG.G
-.GGGGGGGG.G.GGGG
-..GGGGG.GGGGG.G.
-.....GGGG.GGGGG.
+.....GG.GGG..GG.
+.....GG.GGG.GG.G
+.GG..GG.GGG.GG.G
+GG.G.GG.GGG.GG.G
+GG.G.GG.GGGGGG.G
+GG.G.GG.GGGGG.G.
+GG.GGGG.GGG.GG..
+GGG.GGG.GGG.....
+.GGGGGG.GGG.....
 .....GG.GGG.....
-.....GGGG.G.....
 .....GG.GGG.....
-.....GGGG.G.....
-...GGGGGGGGGG...`],
+.....GG.GGG.....
+....GGG.GGGG....
+..GGGGGGGGGGGG..`],
 
   [COSA.ROCA]: [`
 ................
-.....wwwwww.....
+......wwwww.....
 ...wwwwwwwwww...
-..wwwwwwww.www..
-.wwwwwwwwww.www.
-.www.wwwwwwwwww.
-wwwwwwwwwwwww.ww
+..wwwwwwwwwwww..
+.wwwwww.wwwwwww.
+.wwwwwwww.wwwww.
+wwwwwwwwwwwwww.w
 wwwwwwwwwwwwwwww
-wwwwww.wwwwwww.w
-wwwwwww.wwwww.ww
-w.wwwwwwwwwwwwww
-wwwwwwwwww.w.w.w
-.ww.wwwwwww.w.w.
-.wwwwww.w.w.w.w.
-..w.w.w.w.w.w...
+wwwwwwwwwwww.w.w
+www.wwwwwwwww.ww
+wwwwwwwwwwww.w.w
+wwwww.wwwww.w.w.
+.wwwwwwwww.w.w..
+.wwwwwwww.w.w.w.
+..wwww.w.w.w.w..
 ................`],
 
   [COSA.CAJA]: [`
 yyyyyyyyyyyyyyyy
-y..............y
 y.yyyyyyyyyyyy.y
-y.yy........yy.y
-y.yyy......yyy.y
-y.y.yyy..yyy.y.y
-y.y..yyyyyy..y.y
-y.y....yy....y.y
-y.y...yyyy...y.y
-y.y..yyyyyy..y.y
-y.y.yyy..yyy.y.y
-y.yyy......yyy.y
-y.yy........yy.y
+yy............yy
+yy.yyy....yyy.yy
+yy.yyyy..yyyy.yy
+yy..yyyyyyyy..yy
+yy...yyyyyy...yy
+yy....yyyy....yy
+yy....yyyy....yy
+yy...yyyyyy...yy
+yy..yyyyyyyy..yy
+yy.yyyy..yyyy.yy
+yy.yyy....yyy.yy
+yy............yy
 y.yyyyyyyyyyyy.y
-y..............y
 yyyyyyyyyyyyyyyy`],
 
   [COSA.BARRIL]: [`
@@ -289,16 +289,16 @@ yyyyyyyyyyyyyyyy`],
 ..RRRRRRRRRRRR..
 ..R..........R..
 ..RRRRRRRRRRRR..
-.RRR.RRRR.RRRRR.
-.RRR.RRRR.RRRRR.
+.RRR.RRRRRR.RRR.
+.RRR.RRRRRR.RRR.
 ................
-RRRR.RRRR.RRRRRR
-RRRR.RRRR.RRRRRR
-RRRR.RRRR.RRRRRR
+RRR.RRRRRRRR.RRR
+RRR.RRRRRRRR.RRR
+RRR.RRRRRRRR.RRR
 ................
-.RRR.RRRR.RRRRR.
-.RRR.RRRR.RRRRR.
-..RR.RRRR.RRRR..
+.RRR.RRRRRR.RRR.
+.RRR.RRRRRR.RRR.
+..RR.RRRRRR.RR..
 ..RRRRRRRRRRRR..
 ....RRRRRRRR....`],
 
@@ -372,19 +372,19 @@ BBCCCBBBBBCCCBBB`],
 
   [COSA.HOYO]: [`
 ................
-.....yyyyyy.....
+................
+....yyy.yyyy....
 ..yyyyyyyyyyyy..
-.yyyyyyyyyyyyyy.
-yyyynynynynyyyyy
-yyynynynynynyyyy
-yynnnynynnnnnyyy
+.yyynynnnnynyyy.
+yyynnnynnynnnyy.
+yynnnnnnnnnnnnyy
 yynnnnnnnnnnnnyy
 yynnnnnnnnnnnnyy
 yyynnnnnnnnnnyyy
-.yyynnnnnnnnyyy.
-.yyyyyyyyyyyyyy.
-..yyyyyyyyyyyy..
-....yy.yy.yy....
+.yyyynnnnnnyyyy.
+.yy.yyyyyyyy.yy.
+..yyyy.yyyyyyy..
+....yyyyy.yy....
 ................
 ................`],
 
@@ -652,20 +652,20 @@ YYY..YYY...YY.YY
 
   [COSA.PUERTA]: [`
 ....yyyyyyyy....
-..yyyyyyyyyyyy..
-.yyy.yyyyyy.yyy.
-.yy.y.yyyy.y.yy.
-yyy.y.yyyy.y.yyy
-yyy.y.yyyy.y.yyy
-yyy.y.yyyy.y.yyy
-yyy.y.yyyy.y.yyy
-yyy.y.yyyy.y.yyy
-yyy.y.yy...y.yyy
-yyy.y.yy...y.yyy
-yyy.y.yyy.yy.yyy
-yyy.y.yyy.yy.yyy
-yyy.y.yyyy.y.yyy
-yyy.y.yyyy.y.yyy
+..yyy......yyy..
+.yy..y.yy.y..yy.
+.y.yyy.yy.yyy.y.
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy..yy.yy
+yy.yyy.yy..yy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
+yy.yyy.yy.yyy.yy
 yyyyyyyyyyyyyyyy`],
 
   [COSA.FLOR]: [`
@@ -703,6 +703,90 @@ C.........C..C.C
 C...........CC.C
 CC.............C
 .CCCCCCCCCCCCCCC`],
+};
+
+/** Caras que se ponen en un momento dado: al pestañear, al ganar, al pensar... */
+export type Gesto = 'parpadea' | 'contento' | 'derecha' | 'arriba' | 'duerme' | 'susto';
+
+/** El mismo dibujo, cambiando algunas filas. */
+const con = (dibujo: string, filas: Record<number, string>): string =>
+  dibujo.trim().split('\n').map((f, i) => filas[i] ?? f).join('\n');
+
+const quieto = (cosa: number): string => DIBUJOS[cosa]![0]!;
+
+export const GESTOS: Record<number, Partial<Record<Gesto, string>>> = {
+  [COSA.BOBO]: {
+    parpadea: DIBUJOS[COSA.BOBO]![2]!,
+    contento: con(quieto(COSA.BOBO), {
+      5: '.**************.',
+      6: '.***....***..**.',
+      7: '.**..**..*.**.*.',
+      8: '.**.****.*.**.*.',
+      9: '.**************.',
+      10: '.**************.',
+      11: '.**..........**.',
+      12: '..**........**..',
+      13: '...***....***...',
+      14: '...***....***...',
+      15: '..****....****..',
+    }),
+    derecha: con(quieto(COSA.BOBO), { 8: '.*...**.**..*.*.', 9: '.*...**.**....*.' }),
+    arriba: con(quieto(COSA.BOBO), { 7: '.*..**..**.*..*.', 8: '.*..**..**....*.', 9: '.*......**....*.' }),
+    duerme: con(DIBUJOS[COSA.BOBO]![2]!, {
+      11: '.**************.',
+      12: '..*****..*****..',
+      13: '...****..****...',
+    }),
+    susto: con(quieto(COSA.BOBO), {
+      7: '.*......**....*.',
+      8: '.*...*..**.*..*.',
+      9: '.*......**....*.',
+      11: '.*****....*****.',
+      12: '..***......***..',
+      13: '...***....***...',
+    }),
+  },
+  [COSA.PATO]: {
+    parpadea: con(quieto(COSA.PATO), { 3: '.......WWWWWW...', 4: '.......WW..WWWWW' }),
+    contento: con(quieto(COSA.PATO), {
+      3: '.......WW..W....',
+      4: '.......WWWWWWWWW',
+      5: '.......WWWW.....',
+      6: '........WWWWWWWW',
+      8: '.WW..WWWWWWWW...',
+      9: '.WWWWW.WWWWWWW..',
+      10: '.WWW.WWW...WWW..',
+    }),
+  },
+  [COSA.RANA]: {
+    parpadea: con(quieto(COSA.RANA), { 3: '.GGGGG....GGGGG.', 4: '.G...GGGGGG...G.', 5: '.GGGGGGGGGGGGGG.' }),
+    contento: con(quieto(COSA.RANA), {
+      3: '.GGGGG....GGGGG.',
+      4: '.G...GGGGGG...G.',
+      5: '.GGG.GGGGGG.GGG.',
+      7: '.G............G.',
+      8: '.GG..........GG.',
+      9: '..GGG......GGG..',
+    }),
+  },
+  [COSA.ROBOT]: {
+    parpadea: con(quieto(COSA.ROBOT), { 4: '..C..........C..', 5: 'C.C.CCC..CCC.C.C', 6: 'C.C..........C.C' }),
+    contento: con(quieto(COSA.ROBOT), {
+      4: '..C..C....C..C..',
+      5: 'C.C.C.C..C.C.C.C',
+      6: 'C.C..........C.C',
+      8: '..C.C......C.C..',
+      9: '..C..CCCCCC..C..',
+    }),
+  },
+  [COSA.ARANA]: {
+    parpadea: con(quieto(COSA.ARANA), { 6: '...MMMMMMMMMM...', 7: '.MMMM..MM..MMMM.' }),
+    contento: con(quieto(COSA.ARANA), { 6: '...MM..MM..MM...', 7: '.MMM.MM..MM.MMM.', 10: '.MMM.MMMMMM.MMM.', 11: 'M..MM......MM..M' }),
+  },
+  [COSA.SETA]: {
+    parpadea: con(quieto(COSA.SETA), { 10: '....WWWWWWWW....', 11: '....W..WW..W....' }),
+    contento: con(quieto(COSA.SETA), { 10: '....W..WW..W....', 11: '....WWWWWWWW....', 12: '....WW....WW....', 13: '....WWW..WWW....' }),
+  },
 };
 
 /** Dibujos pequeños para botones y menús. */

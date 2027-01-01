@@ -1,13 +1,44 @@
 // Elegir quién juega, y crear o cambiar un jugador.
 
 import { AMARILLO, BLANCO, BRILLO, CIAN, NEGRO, ROJO, VERDE } from '../../pantalla/colores.ts';
-import { COSA_DIBUJO } from '../../pantalla/fichas.ts';
+import { COSA } from '../../juego/palabras.ts';
+import type { Gesto } from '../../pantalla/dibujos.ts';
+import { cruz, destello } from '../../pantalla/efectos.ts';
+import { COSA_DIBUJO, gestoDe } from '../../pantalla/fichas.ts';
+import type { Lienzo } from '../../pantalla/lienzo.ts';
+import { suerte, trama } from '../../pantalla/trama.ts';
 import { icono } from '../interfaz.ts';
 import { COLORES_BOBO, MAX_JUGADORES, MAX_NOMBRE, cuantas, datos, guarda, jugadorNuevo } from '../guardado.ts';
 import { flash, type App, type Escena } from './base.ts';
 import { Menu } from './menu.ts';
 
+/** El campo de noche que hay debajo de las fichas de los jugadores, si queda sitio. */
+function campo(l: Lienzo, y0: number, w: number, h: number, t: number): void {
+  const alto = h - y0;
+  if (alto < 70) return;
+  const suelo = h - 22;
+  for (let k = 0; k < Math.round((w * (alto - 40)) / 900); k++) {
+    const [x, y] = [Math.floor(suerte(k, 21) * w), y0 + 10 + Math.floor(suerte(k, 22) * (alto - 62))];
+    const late = (t + suerte(k, 23) * 6000) % 6000;
+    if (k % 5 === 0) cruz(l, x, y, late < 500 ? destello(late / 500) : 1, BLANCO + BRILLO);
+    else if (late > 400) l.punto(x, y, BLANCO + BRILLO);
+  }
+  // La hierba: briznas desiguales que se pierden en la oscuridad.
+  for (let x = 0; x < w; x++) {
+    const brizna = Math.floor(suerte(x >> 1, 24) * 5) + (x % 2 ? 0 : 1);
+    for (let y = suelo - brizna; y < h; y++) if (y < suelo + 4 || trama(x, y) > (y - suelo) / 22) l.punto(x, y, VERDE + BRILLO);
+  }
+  const pon = (cosa: number, x: number, gesto: Gesto | undefined = undefined, sube = 0, espejo = false) =>
+    l.dibujaGrande((gesto && gestoDe(cosa, gesto)) || COSA_DIBUJO[cosa]![0]!, Math.round(x - 16), suelo - 31 - sube, 2, { espejo });
+  const k = t % 5200;
+  pon(COSA.ARBOL, w * 0.13);
+  pon(COSA.SETA, w * 0.37, k > 2200 && k < 2350 ? 'parpadea' : undefined);
+  pon(COSA.RANA, w * 0.62, k < 150 ? 'parpadea' : k > 3600 && k < 4200 ? 'contento' : undefined, k > 3600 && k < 4200 ? Math.round(Math.sin(((k - 3600) / 600) * Math.PI) * 14) : 0);
+  pon(COSA.FLOR, w * 0.87);
+}
+
 export class Jugadores implements Escena {
+  readonly hondura = 1;
   private readonly app: App;
 
   constructor(app: App) {
@@ -34,6 +65,7 @@ export class Jugadores implements Escena {
     const x0 = Math.round((w - cols * cw - (cols - 1) * g) / 2);
     const yy = y0 + 20 + Math.max(0, Math.round((libre - filas * ch - (filas - 1) * g) / 3));
 
+    campo(l, yy + filas * ch + (filas - 1) * g, w, h, t);
     for (let i = 0; i < huecos; i++) {
       const x = x0 + (i % cols) * (cw + g);
       const y = yy + Math.floor(i / cols) * (ch + g);
@@ -51,8 +83,11 @@ export class Jugadores implements Escena {
       });
       const zoom = ch >= 100 ? 3 : 2;
       const arriba = y + Math.max(8, Math.round((ch - 16 * zoom - 30) / 2));
-      const foto = (t + i * 700) % 2600 < 160 ? 2 : 0;
-      l.dibujaGrande(COSA_DIBUJO[0]![foto]!, Math.round(cx - 8 * zoom), arriba, zoom, { bobo: lleno ? NEGRO : j.color });
+      // Cada uno a lo suyo: uno pestañea, otro da un salto, otro mira a su hermano.
+      const k = (t + i * 1900) % 7600;
+      const salto = k > 5200 && k < 6000 ? Math.abs(Math.sin(((k - 5200) / 400) * Math.PI)) : 0;
+      const gesto = k < 160 || (k > 2600 && k < 2760) ? 'parpadea' : salto || lleno ? 'contento' : k > 3400 && k < 4300 ? (i % cols ? 'arriba' : 'derecha') : undefined;
+      l.dibujaGrande((gesto && gestoDe(0, gesto)) || COSA_DIBUJO[0]![0]!, Math.round(cx - 8 * zoom), arriba - Math.round(salto * 7), zoom, { bobo: lleno ? NEGRO : j.color });
       l.centrado(j.nombre, cx, arriba + 16 * zoom + 7, lleno ? NEGRO : BLANCO + BRILLO);
       const n = String(cuantas(j));
       const an = 12 + n.length * 8;
@@ -70,12 +105,15 @@ const TECLADO = ['ABCDEFG', 'HIJKLMN', 'ÑOPQRST', 'UVWXYZ´'];
 const TILDE: Record<string, string> = { A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú', Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' };
 
 export class Editor implements Escena {
+  readonly hondura = 2;
   private readonly app: App;
   /** Puesto del jugador que se cambia, o -1 si es nuevo. */
   private readonly cual: number;
   private nombre: string;
   private color: number;
   private seguro = false;
+  /** Bobo se alegra con cada letra. */
+  private alegre = -1e9;
 
   constructor(app: App, cual: number) {
     this.app = app;
@@ -86,7 +124,7 @@ export class Editor implements Escena {
     this.color = j?.color ?? COLORES_BOBO.find((c) => !usados.includes(c)) ?? COLORES_BOBO[0];
   }
 
-  movida(): boolean { return false; }
+  movida(t: number): boolean { return t < this.alegre + 320; }
 
   atras(): boolean {
     if (!datos.jugadores.length) return false;
@@ -97,6 +135,7 @@ export class Editor implements Escena {
   private escribe(letra: string): void {
     if ([...this.nombre].length >= MAX_NOMBRE) { this.app.sonido.tope(); return; }
     this.nombre += letra;
+    this.alegre = performance.now();
     this.app.sonido.boton();
   }
 
@@ -166,7 +205,10 @@ export class Editor implements Escena {
     y += 18;
 
     const zoom = t0 || h < 400 ? 2 : 3;
-    l.dibujaGrande(COSA_DIBUJO[0]![t % 2600 < 160 ? 2 : 0]!, Math.round(cx - 8 * zoom), y, zoom, { bobo: this.color });
+    const f = (t - this.alegre) / 260;
+    const bota = f < 1 ? Math.round(Math.sin(f * Math.PI) * 4) : 0;
+    const cara = f < 1 ? gestoDe(0, 'contento')! : COSA_DIBUJO[0]![t % 2600 < 160 ? 2 : 0]!;
+    l.dibujaGrande(cara, Math.round(cx - 8 * zoom), y - bota, zoom, { bobo: this.color });
     y += 16 * zoom + 8;
 
     // El nombre, con un cursor que parpadea.
@@ -184,7 +226,7 @@ export class Editor implements Escena {
     const fx = Math.round(cx - (6 * (lado + 4) - 4) / 2);
     COLORES_BOBO.forEach((c, i) => {
       const x = fx + i * (lado + 4);
-      ui.registra({ id: `c${c}`, x: x - 2, y: y - 3, w: lado + 4, h: lado + 6, al: () => { this.color = c; this.app.sonido.boton(); } });
+      ui.registra({ id: `c${c}`, x: x - 2, y: y - 3, w: lado + 4, h: lado + 6, al: () => { this.color = c; this.alegre = performance.now(); this.app.sonido.boton(); } });
       l.caja(x, y, lado, lado, c);
       if (c === this.color) {
         l.marco(x - 2, y - 2, lado + 4, lado + 4, BLANCO + BRILLO);
@@ -221,6 +263,6 @@ export class Editor implements Escena {
       ui.cartel(l, { id: 'quitar', x: bx, y: by, w: bw, h: bh, color: ROJO + BRILLO, lleno: this.seguro, texto: this.seguro ? '¿SÍ?' : 'QUITAR', al: () => this.quita() });
       bx += bw + 5;
     }
-    ui.cartel(l, { id: 'listo', x: bx, y: by, w: bw, h: bh, color: puede ? VERDE + BRILLO : BLANCO, lleno: puede, texto: '¡LISTO!', al: () => this.listo() });
+    ui.cartel(l, { id: 'listo', x: bx, y: by, w: bw, h: bh, color: puede ? VERDE + BRILLO : BLANCO, lleno: puede, brilla: puede, texto: '¡LISTO!', al: () => this.listo() });
   }
 }
