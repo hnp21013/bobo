@@ -76,7 +76,7 @@ export function esencia(ancho: number, alto: number, completo: Uint8Array): Esen
     return [tipoEn(antes) - TXT_NOMBRE, tipoEn(tras)];
   };
 
-  /** ¿Será esa cosa siempre DURA y nada más? */
+  /** ¿Será esa cosa siempre DURO y nada más? */
   const siempreDuro = (cosa: number): boolean => {
     for (let i = 0; i < n; i++) {
       const c = completo[n + i]!;

@@ -1,7 +1,7 @@
 // El título de cada nivel y las pistas "de pensar". Los dos salen de las ideas que hacen falta para
 // ganarlo: el título las insinúa y las pistas las cuentan más claro, sin decir qué empujar.
 
-import { COSA, COSAS, PROP, PROPIEDADES, TXT_NOMBRE, TXT_PROP, fraseDe, propConcordada } from '../palabras.ts';
+import { COSA, COSAS, PROP, PROPIEDADES, TXT_NOMBRE, TXT_PROP, fraseDe } from '../palabras.ts';
 import type { Clave } from './formato.ts';
 
 const el = (c: number): string => (c === COSA.BOBO ? 'BOBO' : `${COSAS[c]!.articulo} ${COSAS[c]!.nombre}`);
@@ -10,7 +10,7 @@ const al = (c: number): string => (c === COSA.BOBO ? 'A BOBO' : COSAS[c]!.articu
 /** Como complemento: "mira el agua", pero "mira a Bobo". */
 const aEl = (c: number): string => (c === COSA.BOBO ? 'A BOBO' : el(c));
 const nombre = (c: number): string => COSAS[c]!.nombre;
-/** Un verbo no lleva ES delante: "el muro es duro", pero "el agua hunde". */
+/** Un verbo no lleva ES delante: "¿de verdad es duro?", pero "¿de verdad hunde?". */
 const esVerbo = (p: number): boolean => p === PROP.HUNDE || p === PROP.ABRE || p === PROP.CIERRA;
 
 const MAX_TITULO = 26;
@@ -81,7 +81,7 @@ export function titulosDe(k: Clave, soyBobo: boolean): Titulos {
         velados: ['NO ESTORBES', 'QUIETO PARADO', 'ESTATUAS'],
       };
       default: return {
-        claros: [`¿DE VERDAD ${esVerbo(p) ? '' : 'ES '}${propConcordada(p, s)}?`],
+        claros: [`¿DE VERDAD ${esVerbo(p) ? '' : 'ES '}${PROPIEDADES[p]!.nombre}?`],
         velados: ['NORMAS SON NORMAS', 'ESO ESTORBA', 'REGLA NÚMERO UNO', 'HECHA LA LEY...', 'SALTARSE LAS REGLAS'],
       };
     }
@@ -167,7 +167,7 @@ export function consejo(k: Clave, soyBobo: boolean): string {
     return p === PROP.META ? `AUNQUE TE GUSTE, HAY QUE ROMPER ESTA REGLA: ${fraseDe(s, objeto)}.`
       : p === PROP.EMPUJA ? `PIENSA QUÉ PASARÍA SI ${el(s)} NO SE PUDIERA EMPUJAR.`
         : p === PROP.TU ? `CONVIENE QUE ${el(s)} DEJE DE SER TÚ.`
-          : `HAY UNA REGLA QUE ESTORBA: ${esVerbo(p) ? `${el(s)} ${PROPIEDADES[p]!.nombre}` : fraseDe(s, objeto)}.`;
+          : `HAY UNA REGLA QUE ESTORBA: ${fraseDe(s, objeto)}.`;
   }
   switch (p) {
     case PROP.TU: return s === COSA.BOBO ? 'EN ALGÚN MOMENTO TENDRÁS QUE SER BOBO.' : `¿Y SI TÚ FUERAS ${el(s)}?`;
@@ -175,7 +175,6 @@ export function consejo(k: Clave, soyBobo: boolean): string {
     case PROP.EMPUJA: return `¿Y SI ${el(s)} SE PUDIERA EMPUJAR?`;
     case PROP.ABRE: return s === COSA.BOBO ? '¿Y SI NO HICIERA FALTA LLAVE? BOBO TAMBIÉN PUEDE ABRIR.' : `CUALQUIER COSA PUEDE SER UNA LLAVE. ¿Y SI ABRE ${el(s)}?`;
     case PROP.CIERRA: return `LO QUE CIERRA SE PUEDE ABRIR. ¿Y SI CIERRA ${el(s)}?`;
-    case PROP.HUNDE: return `TE VENDRÍA BIEN QUE ${el(s)} HUNDIERA COSAS.`;
-    default: return `TE VENDRÍA BIEN QUE ${el(s)} FUERA ${propConcordada(p, s)}.`;
+    default: return `TE VENDRÍA BIEN ESTA REGLA: ${fraseDe(s, objeto)}.`;
   }
 }

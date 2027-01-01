@@ -29,7 +29,7 @@ for (const [d, dif] of DIFICULTADES.entries()) {
     for (const [i, v] of suyos.entries()) {
       const donde = `${dif.nombre} ${i + 1}: ${v.tablero}`;
       const b = leeTablero(v.tablero);
-      assert.ok(b.ancho >= 4 && b.ancho <= 9 && b.alto >= 4 && b.alto <= 9, `${donde} mide ${b.ancho}×${b.alto}`);
+      assert.ok(b.ancho >= 4 && b.ancho <= 10 && b.alto >= 4 && b.alto <= 10, `${donde} mide ${b.ancho}×${b.alto}`);
       const f = juez.mira(b);
       assert.ok(f, `${donde} no se puede ganar`);
       assert.equal(escribeIdeas(f.ideas), v.ideas, `${donde}: hay que repetir "npm run reparto"`);

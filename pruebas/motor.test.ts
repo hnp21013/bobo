@@ -63,10 +63,10 @@ test('formar META encima de TÚ gana', () => {
 test('las frases se leen en vertical y con Y', () => {
   const m = juega('BOBO . . . .\nES . MURO Y ROCA\nTÚ . . . ES\n. . . . DURO\nbobo . . . .', '');
   const frases = m.reglas().map((r) => fraseDe(r.sujeto, r.objeto)).sort();
-  assert.deepEqual(frases, ['BOBO ERES TÚ', 'LA ROCA ES DURA']);
+  assert.deepEqual(frases, ['BOBO ES TÚ', 'ROCA ES DURO']);
   const h = juega('BOBO ES TÚ . . . .\nMURO Y ROCA ES DURO Y META\nbobo . . . . . .', '');
   assert.deepEqual(h.reglas().map((r) => fraseDe(r.sujeto, r.objeto)).sort(), [
-    'BOBO ERES TÚ', 'EL MURO ES DURO', 'EL MURO ES META', 'LA ROCA ES DURA', 'LA ROCA ES META',
+    'BOBO ES TÚ', 'MURO ES DURO', 'MURO ES META', 'ROCA ES DURO', 'ROCA ES META',
   ]);
 });
 
@@ -83,7 +83,7 @@ test('una palabra también se puede hundir, y su regla deja de valer', () => {
   m.paso(ARR);
   assert.equal(m.reglas().length, 3);
   const k = juega('BOBO ES TÚ . .\nAGUA ES HUNDE . .\nbobo MURO ES DURO agua', '>');
-  assert.deepEqual(k.reglas().map((r) => fraseDe(r.sujeto, r.objeto)), ['BOBO ERES TÚ', 'EL AGUA ES HUNDE']);
+  assert.deepEqual(k.reglas().map((r) => fraseDe(r.sujeto, r.objeto)), ['BOBO ES TÚ', 'AGUA ES HUNDE']);
 });
 
 test('lo MALO elimina a TÚ y a nadie más', () => {
@@ -113,13 +113,13 @@ test('varios TÚ avanzan a la vez, aunque vayan en fila', () => {
   comprueba(`${reglas}. . . muro muro muro`, '>', `${reglas}. . . muro muro muro`);
 });
 
-test('las frases concuerdan en castellano', () => {
+test('una regla se dice igual que está escrita en el tablero', () => {
   const f = (s: string, o: string) => fraseDe(tipoDe(s), tipoDe(o));
-  assert.equal(f('bobo', 'TÚ'), 'BOBO ERES TÚ');
-  assert.equal(f('puerta', 'DURO'), 'LA PUERTA ES DURA');
-  assert.equal(f('agua', 'MALO'), 'EL AGUA ES MALA');
-  assert.equal(f('árbol', 'DURO'), 'EL ÁRBOL ES DURO');
-  assert.equal(f('roca', 'BANDERA'), 'LA ROCA ES BANDERA');
+  assert.equal(f('bobo', 'TÚ'), 'BOBO ES TÚ');
+  assert.equal(f('puerta', 'DURO'), 'PUERTA ES DURO');
+  assert.equal(f('agua', 'MALO'), 'AGUA ES MALO');
+  assert.equal(f('árbol', 'DURO'), 'ÁRBOL ES DURO');
+  assert.equal(f('roca', 'BANDERA'), 'ROCA ES BANDERA');
 });
 
 // ---------------------------------------------------------------- resolutor

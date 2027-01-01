@@ -90,6 +90,8 @@ export interface Ficha {
   jugadas: Jugada[];
   /** Tableros distintos a los que se puede llegar. */
   nodos: number;
+  /** Los que ha tenido que mirar el explorador, contando los repetidos: es lo que se compara con el máximo. */
+  mirados: number;
   /** De cada cien, en cuántos aún se puede ganar. */
   salvables: number;
   /** Conjuntos de reglas distintos que se pueden llegar a formar: lo que da que pensar. */
@@ -321,7 +323,8 @@ export class Estudioso {
         if ((p === PROP.META || p === PROP.TU) && hay.has(r >> 8) && !formadas.has(r) && !alPrincipio.has(r)) promesas.add(r);
       }
     }
-    const deSobra = Math.min(ex.max, 500 + 3 * ex.nodos);
+    const mirados = ex.nodos;
+    const deSobra = Math.min(ex.max, 500 + 3 * mirados);
     const aCiegas = this.aCiegas(s.aristas.length);
     const salvables = this.salvables();
     const nodos = this.distintos;
@@ -358,7 +361,7 @@ export class Estudioso {
     const enredo = Math.round(0.8 * aCiegas + 0.6 * s.cambios + 0.8 * vueltas + log2(1 + posibilidades) + 0.02 * (100 - salvables) + 0.5 * tentaciones);
     return {
       ideas, ingenio, ruido: rotas.size - deRomper.length + formadas.size - necesarias + atropellos,
-      cambios: s.cambios, vueltas, jugadas: s.jugadas, nodos, salvables, posibilidades, tentaciones,
+      cambios: s.cambios, vueltas, jugadas: s.jugadas, nodos, mirados, salvables, posibilidades, tentaciones,
       aCiegas: Math.round(10 * aCiegas) / 10, enredo, dureza: Math.round(2 * Math.sqrt(ingenio * enredo)), parpadea,
     };
   }

@@ -1,6 +1,6 @@
 {
   "name": "bobo-eres-tu",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Bobo eres tú: puzles infinitos de empujar palabras, en castellano y con aire de ZX Spectrum.",
   "type": "module",
@@ -9,9 +9,10 @@
     "build": "node herramientas/construir.ts",
     "tipos": "tsc",
     "test": "node --test --test-concurrency=4 pruebas/*.test.ts",
-    "test:reglas": "node --test pruebas/motor.test.ts pruebas/explorador.test.ts pruebas/ideas.test.ts pruebas/generador.test.ts pruebas/escuela.test.ts pruebas/guardado.test.ts pruebas/compatible.test.ts pruebas/dibujos.test.ts",
+    "test:reglas": "node --test pruebas/motor.test.ts pruebas/explorador.test.ts pruebas/ideas.test.ts pruebas/orden.test.ts pruebas/generador.test.ts pruebas/escuela.test.ts pruebas/guardado.test.ts pruebas/compatible.test.ts pruebas/dibujos.test.ts",
     "cosecha": "node herramientas/cosecha.ts",
     "reparto": "node herramientas/reparto.ts",
+    "orden": "node herramientas/orden.ts",
     "apk": "node herramientas/apk.ts"
   },
   "devDependencies": {

@@ -36,6 +36,7 @@ Hace falta [Node](https://nodejs.org) 24 o posterior (`winget install OpenJS.Nod
 | `npm test` | Todas las pruebas, incluidas unas que juegan de verdad en un Chrome que imita un móvil |
 | `npm run cosecha` | Pone a los talleres a inventar niveles. Tarda un par de horas y se puede parar y seguir. Ver más abajo |
 | `npm run reparto` | Escoge de la cosecha los niveles de cada dificultad y los escribe en `banco.ts` |
+| `npm run orden` | Ordena los niveles escogidos para que se lean bien, sin cambiar el acertijo. Una pasada tarda unos veinte minutos |
 
 Para publicar un cambio: `npm run build`, `npm test`, y subirlo a la rama `main`.
 
@@ -46,7 +47,7 @@ Quien prefiera un APK a instalar la web, que tenga en cuenta que `npm run apk` c
 - `src/juego/` — las reglas, sin nada de dibujos.
   - `motor.ts` calcula qué pasa en cada paso. `palabras.ts` es el vocabulario. `escuela.ts`, los niveles a mano.
   - `explorador.ts` recorre *todos* los tableros a los que se puede llegar en un nivel. Con ese mapa, `resolutor.ts` encuentra la solución más sencilla y `pista.ts` da los consejos. `esencia.ts` aparta antes lo que nunca se podrá mover, para que sea rápido.
-  - `generador/` inventa los niveles: `talleres.ts` y `trucos.ts` ponen la materia prima, `forja.ts` la hace evolucionar, `ideas.ts` decide si un nivel vale la pena, `banco.ts` guarda los escogidos y `generador.ts` los sirve. Los títulos y las pistas de pensar están en `titulos.ts`.
+  - `generador/` inventa los niveles: `talleres.ts` y `trucos.ts` ponen la materia prima, `forja.ts` la hace evolucionar, `ideas.ts` decide si un nivel vale la pena, `orden.ts` lo deja presentable, `banco.ts` guarda los escogidos y `generador.ts` los sirve. Los títulos y las pistas de pensar están en `titulos.ts`.
 - `src/pantalla/` — los dibujos (`dibujos.ts`, letra a letra), las tipografías y el lienzo de pocos píxeles.
 - `src/app/` — pantallas, mandos, sonido y guardado.
 - `android/` — la ventana nativa que envuelve el juego.
@@ -68,15 +69,19 @@ No hay plantillas: los niveles **evolucionan**. Un *taller* toma un tablero, lo 
 
 Lo que decide si un nivel vale es la idea que obliga a tener. Con el mapa completo del nivel se puede **demostrar que una idea es imprescindible**: se le quita el efecto a una regla (por ejemplo, «el muro eres tú») y, si entonces ya no hay manera de ganar, es que hacía falta descubrirla. Cada idea puntúa según lo rara que es, y la dificultad de un nivel sale de lo raras que son sus ideas y de lo enredado que es llevarlas a cabo. Empujar mucho sin tener que pensar no puntúa.
 
+Recién cosechado, un nivel está apretado y lleno de palabras que no dicen nada, que solo están ahí para tapar un paso. Cuesta leerlo. Así que después se **ordena**: esas palabras se cambian por muros y cajas, con su regla (`VALLA ES DURO`, `CAJA ES EMPUJA`) escrita en un borde; las reglas que nadie puede tocar se llevan también a los bordes, y se busca algo más de sitio y unos muros con cierta simetría. Se prueban miles de cambios por nivel, y cada uno solo se acepta si siguen haciendo falta exactamente las mismas ideas y la dificultad es la que le toca.
+
 Para renovar todos los niveles, por ejemplo después de cambiar algo en `src/juego/generador/`:
 
 ```
 npm run cosecha -- nueva 2     # cada taller parte de cero, dos veces
 npm run cosecha -- cruce 1     # y luego, de lo mejor de todos los demás
-npm run reparto                # escoge y ordena
+npm run reparto                # escoge
+npm run orden -- 1             # pone orden; cada pasada mejora un poco la anterior
+npm run orden -- 2
 ```
 
-Lo cosechado se queda en `.cosecha/`. Si solo se cambia la forma de puntuar o las cuestas de dificultad (en `DIFICULTADES`), basta con el último paso.
+Lo cosechado se queda en `.cosecha/`. Si solo se cambia la forma de puntuar o las cuestas de dificultad (en `DIFICULTADES`), basta con repetir desde el reparto.
 
 Cuando en una dificultad se acaban los niveles escogidos, el juego inventa más en el propio móvil: toma uno de los buenos y lo hace evolucionar hasta que es otro, igual de retorcido.
 

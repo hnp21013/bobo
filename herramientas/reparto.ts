@@ -1,4 +1,5 @@
-// Escoge, de todo lo cosechado, los niveles que salen en el juego, y los escribe en banco.ts.
+// Escoge, de todo lo cosechado, los niveles que salen en el juego, y los escribe en banco.ts. Después hay que
+// ponerlos en orden con orden.ts, para que se lean bien.
 //   node herramientas/reparto.ts [niveles por dificultad]
 //
 // Cada dificultad sigue una cuesta de "dureza". Para cada peldaño se busca el nivel más limpio e ingenioso
@@ -11,7 +12,7 @@ import { COSA, PROP, TXT_PROP, esPalabra, palabraDe } from '../src/juego/palabra
 import { NADA, bocetoDeTexto, casillasCon, gira, type Boceto } from '../src/juego/generador/boceto.ts';
 import { Juez, MAX_TABLEROS, asienta, familiaDe, pule, recargado } from '../src/juego/generador/forja.ts';
 import { escribeIdeas, escribeTablero, leeIdeas, leeTablero, type Clave } from '../src/juego/generador/formato.ts';
-import { DIFICULTADES } from '../src/juego/generador/generador.ts';
+import { DIFICULTADES, cuesta } from '../src/juego/generador/generador.ts';
 import { TRUCOS } from '../src/juego/generador/trucos.ts';
 import { CARPETA, bocetoDe, type Cosechado } from './cosecha.ts';
 
@@ -145,10 +146,7 @@ if (workerData === 'reparto') {
     const alReves = banco.length === DIFICULTADES.length - 1;
     for (let k = 0; k < cuantos; k++) {
       const n = alReves ? cuantos - 1 - k : k;
-      // La cuesta sube deprisa al principio y luego más tendida. Después de cada cinco hay un respiro (el 6, el 11,
-      // el 16...), y el último es el más difícil de todos.
-      const x = n / Math.max(1, cuantos - 1);
-      const meta = d.desde + (d.hasta - d.desde) * (0.6 * x + 0.4 * Math.sqrt(x)) - (n && n % 5 === 0 ? 0.22 * (d.hasta - d.desde) : 0);
+      const meta = cuesta(d, n + 1, cuantos);
       let mejor: Candidato | null = null;
       let nota = -Infinity;
       const previos = suyos.slice(-12);
@@ -195,10 +193,13 @@ if (workerData === 'reparto') {
   }
   console.log('clases:', [...usadas.clase].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
   console.log('ideas principales:', [...usadas.principal].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
-  const texto = `// Generado por \`npm run reparto\`. Se puede leer, y hasta corregir a mano: el formato está en formato.ts.
+  guardaBanco(banco.map((l) => l.map((c) => `${c.tablero} ${c.pasos} ${c.ideas}`.trim())));
+}
+
+export function guardaBanco(banco: readonly (readonly string[])[]): void {
+  writeFileSync(new URL('../src/juego/generador/banco.ts', import.meta.url), `// Lo escriben \`npm run reparto\` y \`npm run orden\`. Se puede leer, y hasta corregir a mano: el formato está en formato.ts.
 export const BANCO: readonly (readonly string[])[] = [
-${banco.map((l, i) => `  // ${DIFICULTADES[i]!.nombre}\n  [\n${l.map((c) => `    '${`${c.tablero} ${c.pasos} ${c.ideas}`.trim()}',`).join('\n')}\n  ],`).join('\n')}
+${banco.map((l, i) => `  // ${DIFICULTADES[i]!.nombre}\n  [\n${l.map((x) => `    '${x}',`).join('\n')}\n  ],`).join('\n')}
 ];
-`;
-  writeFileSync(new URL('../src/juego/generador/banco.ts', import.meta.url), texto);
+`);
 }

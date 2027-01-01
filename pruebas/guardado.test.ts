@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apuntaVictoria, cuantas, lee, siguiente } from '../src/app/guardado.ts';
+import { apuntaVictoria, cuantas, lee, rastroDe, siguiente } from '../src/app/guardado.ts';
+import { marcaDe, nivelDeTexto } from '../src/juego/nivel.ts';
 
 const VIEJO = {
   version: 1, actual: 1, sonido: false, vibra: true, teclas: false,
@@ -43,6 +44,24 @@ test('la actualización solo se hace una vez', () => {
 test('una partida a medias de la escuela sí se conserva', () => {
   const d = lee(JSON.stringify({ ...VIEJO, partida: { jugador: 0, modo: -1, numero: 4, rastro: '00' } }));
   assert.equal(d.partida?.rastro, '00');
+});
+
+test('una partida a medias no se sigue si el tablero ha cambiado', () => {
+  const nivel = nivelDeTexto('BOBO ES TÚ .\nbobo . ROCA roca');
+  const marca = marcaDe(nivel);
+  const p = { jugador: 1, modo: 2, numero: 7, rastro: '0123', marca };
+  assert.equal(rastroDe(p, 1, 2, 7, marca), '0123');
+  assert.equal(rastroDe(p, 0, 2, 7, marca), '', 'es de otro jugador');
+  assert.equal(rastroDe(p, 1, 2, 8, marca), '', 'es de otro nivel');
+  // El mismo número, pero con las piezas en otro sitio o con otra forma.
+  for (const otro of ['BOBO ES TÚ .\nbobo ROCA . roca', 'BOBO ES TÚ\nbobo . ROCA\nroca . .', 'BOBO ES TÚ .\nbobo . ROCA caja']) {
+    assert.notEqual(marcaDe(nivelDeTexto(otro)), marca);
+    assert.equal(rastroDe(p, 1, 2, 7, marcaDe(nivelDeTexto(otro))), '');
+  }
+  const { marca: _, ...vieja } = p;
+  assert.equal(rastroDe(vieja, 1, 2, 7, marca), '', 'las de antes no decían de qué tablero eran');
+  assert.equal(rastroDe({ ...vieja, modo: -1 }, 1, -1, 7, marca), '0123', 'pero la escuela no ha cambiado');
+  assert.equal(rastroDe(null, 1, 2, 7, marca), '');
 });
 
 test('con datos vacíos o estropeados se empieza de cero', () => {

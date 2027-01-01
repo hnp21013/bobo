@@ -12,9 +12,9 @@ import { icono } from './icono.ts';
 import { dibujaIcono, pagina } from './construir.ts';
 import { creaPng } from './png.ts';
 
-const VERSION = '2.0';
+const VERSION = '2.1';
 /** Hay que subirlo en cada APK nuevo para que el móvil lo acepte como actualización. */
-const NUMERO = 2;
+const NUMERO = 3;
 
 if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Este script está hecho para Windows de 64 bits');
 
