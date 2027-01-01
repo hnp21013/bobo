@@ -122,7 +122,7 @@ export const anicos = (x: number, y: number, d: Dibujo, bobo: number, empieza: n
       const dy = Math.round(y + b * tam + vy * f + 46 * f * f);
       for (let j = 0; j < tam; j++) for (let i = 0; i < tam; i++) {
         const c = d.px[(b * tam + j) * LADO + a * tam + i]!;
-        if (c !== NADA && trama(i * 2 + a, j * 2 + b) > f * 1.1 - 0.35) l.punto(dx + i, dy + j, c === COLOR_BOBO ? bobo : c);
+        if (c !== NADA && trama(i * 2 + a, j * 2 + b) > f * 1.37 - 0.35) l.punto(dx + i, dy + j, c === COLOR_BOBO ? bobo : c);
       }
     }
   },

@@ -809,7 +809,10 @@ export class Juego implements Escena {
         return [0, 0];
       },
     });
-    if (!anim && quieto > SE_DUERME && !this.partida.ganada && !this.partida.perdida) for (const [x, y] of this.sitiosTu()) zetas(b, x, y, t);
+    if (!anim && quieto > SE_DUERME && !this.partida.ganada && !this.partida.perdida) {
+      // Junto a la lava no hay quien duerma.
+      for (const [x, y] of this.sitiosTu()) if (!this.enPeligro((y / LADO) * ancho + x / LADO)) zetas(b, x, y, t);
+    }
 
     this.pintaLecturas(b, t);
     this.efectos = this.efectos.filter((e) => t < e.empieza + e.dura);
