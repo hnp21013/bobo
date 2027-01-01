@@ -5389,7 +5389,7 @@ WW..............`
 ......****....****......
 .....*****....*****.....
 ....******....******....`;
-  var con2 = (filas, color = "*") => leeDibujo(BOBO2.trim().split("\n").map((f, i) => filas[i] ?? f).join("\n").replaceAll("*", color));
+  var con2 = (filas, color = "*") => leeDibujo(BOBO2.trim().split("\n").map((f, i) => filas[i] ?? f).join("\n").replace(/\*/g, color));
   var CALVO = { 0: ".".repeat(24), 1: ".".repeat(24), 2: ".".repeat(24), 3: ".".repeat(24) };
   var PARPADEA = {
     8: "..********************..",

@@ -33,7 +33,7 @@ const BOBO = `
 
 /** El mismo Bobo, cambiando algunas filas. Las cuatro primeras son el mechón. */
 const con = (filas: Record<number, string>, color = '*'): Dibujo =>
-  leeDibujo(BOBO.trim().split('\n').map((f, i) => filas[i] ?? f).join('\n').replaceAll('*', color));
+  leeDibujo(BOBO.trim().split('\n').map((f, i) => filas[i] ?? f).join('\n').replace(/\*/g, color));
 
 const CALVO = { 0: '.'.repeat(24), 1: '.'.repeat(24), 2: '.'.repeat(24), 3: '.'.repeat(24) };
 const PARPADEA = {
