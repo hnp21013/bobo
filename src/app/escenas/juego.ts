@@ -7,9 +7,10 @@ import {
   MUERTO, S_ABIERTO, S_EMPUJON, S_HUNDIDO, S_MUERTE, S_TRANSFORMA, type Dir, type Regla,
 } from '../../juego/motor.ts';
 import type { Nivel } from '../../juego/nivel.ts';
-import { COSA, PROP, TXT_PROP, TXT_Y, esPalabra, palabraProp } from '../../juego/palabras.ts';
+import { PROP, TXT_PROP, TXT_Y, esPalabra, palabraProp } from '../../juego/palabras.ts';
 import { Partida, type Cambio } from '../../juego/partida.ts';
 import { Consejero, type Consejo, type Pista } from '../../juego/pista.ts';
+import { COSA } from '../../juego/palabras.ts';
 import { temaDe, type Tema } from '../../juego/temas.ts';
 import {
   AMARILLO, AZUL, BLANCO, BRILLO, CIAN, GOMA_LUZ, MAGENTA, NADA, NEGRO, ROJO, VERDE,
