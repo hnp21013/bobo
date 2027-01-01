@@ -5,8 +5,7 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COSA_DIBUJO } from '../src/pantalla/fichas.ts';
-import { Lienzo } from '../src/pantalla/lienzo.ts';
+import { icono } from './icono.ts';
 import { creaPng } from './png.ts';
 
 const raiz = new URL('../', import.meta.url);
@@ -39,25 +38,9 @@ export async function pagina(instalable: boolean): Promise<string> {
     .replace('/*CODIGO*/', () => codigo.trim());
 }
 
-/** El icono: Bobo sobre negro con la franja de colores en la esquina. */
 export function dibujaIcono(lado: number, recortable: boolean): Buffer {
-  const l = new Lienzo(32, 32);
-  l.borra(0);
-  [10, 14, 12, 13].forEach((color, i) => {
-    for (let j = 0; j < 14; j++) l.caja(18 + i * 4 + (13 - j), 18 + j, 4, 1, color);
-  });
-  const bobo = COSA_DIBUJO[0]![0]!;
-  if (recortable) l.dibuja(bobo, 8, 8);
-  else {
-    const grande = new Lienzo(32, 32);
-    grande.px.set(l.px);
-    // Un píxel y medio de zoom no existe: se dibuja a 24 sobre un lienzo mayor.
-    const g = new Lienzo(64, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) g.punto(x, y, grande.px[(y >> 1) * 32 + (x >> 1)]!);
-    g.dibujaGrande(bobo, 8, 7, 3);
-    return creaPng(g, Math.floor(lado / 64));
-  }
-  return creaPng(l, Math.floor(lado / 32));
+  const l = recortable ? icono(128, 5, 12) : icono(64, 3, 7);
+  return creaPng(l, lado / l.ancho);
 }
 
 /** Escribe en esa carpeta la versión instalable. */

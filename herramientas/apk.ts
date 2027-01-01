@@ -8,8 +8,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, ren
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
-import { COSA_DIBUJO } from '../src/pantalla/fichas.ts';
-import { Lienzo } from '../src/pantalla/lienzo.ts';
+import { icono } from './icono.ts';
 import { dibujaIcono, pagina } from './construir.ts';
 import { creaPng } from './png.ts';
 
@@ -125,20 +124,7 @@ function leeZip(z: Buffer): { nombre: string; datos: Buffer }[] {
 
 /** La capa de delante del icono: el lanzador recorta los bordes, así que Bobo va en el centro. */
 function iconoAdaptable(): Buffer {
-  // De 108 puntos, el lanzador puede enseñar solo un círculo de 72 en el centro.
-  const l = new Lienzo(108, 108);
-  l.borra(0);
-  [10, 14, 12, 13].forEach((color, i) => {
-    for (let y = 0; y < 108; y++) l.caja(Math.round(43 + i * 6 + (108 - y) * 0.5), y, 6, 1, color);
-  });
-  const bobo = COSA_DIBUJO[0]![0]!;
-  for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [2, 2], [-2, 2], [2, -2], [-2, -2]] as const) {
-    l.dibujaGrande({ ...bobo, px: bobo.px.map((c) => (c === 255 ? 255 : 0)) }, 26 + dx, 29 + dy, 3);
-  }
-  // La cara por dentro es negra, no transparente: que no se vea la franja a través de los ojos.
-  l.caja(29, 41, 42, 30, 0);
-  l.dibujaGrande(bobo, 26, 29, 3);
-  return creaPng(l, 4);
+  return creaPng(icono(108, 3, 8), 4);
 }
 
 const inicio = performance.now();
