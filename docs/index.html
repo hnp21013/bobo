@@ -6708,7 +6708,7 @@ ${TU3}`, pasos: "  3" }
     }
     // ------------------------------------------------------------------ dibujar
     movida(t) {
-      return !this.nivel || t < this.entrada + 900 || this.anim !== null || this.motas.length > 0 || this.golpe !== null || this.efectos.length > 0 || this.lecturas.length > 0 || this.magia.size > 0 || this.borde !== null || t < this.aterriza + 120 || t < this.temblor.hasta + 60 || this.sombra !== (this.partida.perdida ? 1 : 0) || this.cuadro !== this.cuadroVisto || t < this.cuadroDesde + DURA_CUADRO + 60 || this.hablando(t) || this.partida.ganada && t < this.ganadoEn + TARDA_CARTEL + 400;
+      return !this.nivel || t < this.entrada + 900 || this.anim !== null || this.motas.length > 0 || this.golpe !== null || this.efectos.length > 0 || this.lecturas.length > 0 || this.magia.size > 0 || this.borde !== null || t < this.aterriza + 120 || t < this.temblor.hasta + 60 || this.sombra !== (this.partida.perdida ? 1 : 0) || this.cuadro !== this.cuadroVisto || t < this.cuadroDesde + DURA_CUADRO + 60 || this.hablando(t) || this.partida.ganada && t < this.ganadoEn + TARDA_CARTEL + 6e3;
     }
     dibuja(t) {
       const { pantalla: p, ui } = this.app;

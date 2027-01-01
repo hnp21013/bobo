@@ -578,7 +578,8 @@ export class Juego implements Escena {
       || this.efectos.length > 0 || this.lecturas.length > 0 || this.magia.size > 0 || this.borde !== null
       || t < this.aterriza + 120 || t < this.temblor.hasta + 60 || this.sombra !== (this.partida.perdida ? 1 : 0)
       || this.cuadro !== this.cuadroVisto || t < this.cuadroDesde + DURA_CUADRO + 60 || this.hablando(t)
-      || (this.partida.ganada && t < this.ganadoEn + TARDA_CARTEL + 400);
+      // La fiesta va suave un rato; si se quedan mirándola, se ahorra batería.
+      || (this.partida.ganada && t < this.ganadoEn + TARDA_CARTEL + 6000);
   }
 
   dibuja(t: number): void {

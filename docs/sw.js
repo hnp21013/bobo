@@ -1,5 +1,5 @@
 // Guarda el juego en el móvil para que funcione sin conexión. Cada versión nueva sustituye a la anterior.
-const CAJA = 'bobo-f5f04380d951';
+const CAJA = 'bobo-3593b6b8459d';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-recortable.png'];
 
 self.addEventListener('install', (e) => {
